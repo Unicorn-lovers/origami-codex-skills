@@ -1,0 +1,35 @@
+{
+  "round_id": "r001",
+  "spec_sha256": null,
+  "before_cp_sha256": null,
+  "after_cp_sha256": null,
+  "observation": {
+    "text": "",
+    "feature_ids": [],
+    "view": null,
+    "evidence_paths": [],
+    "visibility": "unknown"
+  },
+  "diagnostic_rule_id": null,
+  "knowledge_ids": [],
+  "hypotheses": {
+    "a": "",
+    "b": ""
+  },
+  "predictions": {
+    "if_a": "",
+    "if_b": ""
+  },
+  "probe": {
+    "changed_variable": "",
+    "planned_edit": "",
+    "stop_condition": "",
+    "executed": false
+  },
+  "result": "not_run",
+  "gate_ledger_path": null,
+  "mcp_ledger_path": null,
+  "trial_log_path": null,
+  "decision": "",
+  "limitations": []
+}

@@ -1,0 +1,46 @@
+{
+  "subject": "two-tip template; replace all data",
+  "paper": {
+    "shape": "square",
+    "sheets": 1,
+    "cuts": false,
+    "glue": false
+  },
+  "nodes": [
+    {
+      "id": "left",
+      "kind": "flap",
+      "width": 0.2,
+      "priority": "essential"
+    },
+    {
+      "id": "right",
+      "kind": "flap",
+      "width": 0.2,
+      "priority": "essential"
+    },
+    {
+      "id": "body",
+      "kind": "junction"
+    }
+  ],
+  "edges": [
+    {
+      "a": "left",
+      "b": "body",
+      "length": 1
+    },
+    {
+      "a": "body",
+      "b": "right",
+      "length": 1
+    }
+  ],
+  "surfaces": [
+    {
+      "id": "body-surface",
+      "root": "body",
+      "min_area": 0.3
+    }
+  ]
+}

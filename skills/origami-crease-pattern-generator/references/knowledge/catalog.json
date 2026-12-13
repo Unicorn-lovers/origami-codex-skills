@@ -1,0 +1,1813 @@
+[
+  {
+    "id": "01-01",
+    "title": "直線の正規形",
+    "kind": "identity",
+    "assumptions": "平面上の直線、法線 n≠0",
+    "formula_or_rule": "n·x=c。単位法線なら符号付き距離 d=n·x−c。一般形では d=(n·x−c)/∥n∥。",
+    "design_action": "折り線を点2個だけでなく法線と定数で記録。",
+    "verification_and_limits": "法線の符号を揃え、零長・零法線を拒否。",
+    "source_ids": [
+      "L16"
+    ],
+    "tags": [
+      "geometry",
+      "reference",
+      "crease"
+    ],
+    "chapter": "01_geometry.md"
+  },
+  {
+    "id": "01-02",
+    "title": "鏡映写像",
+    "kind": "identity",
+    "assumptions": "n が単位法線",
+    "formula_or_rule": "R(x)=x−2(n·x−c)n。R(R(x))=x、距離を保存。",
+    "design_action": "折り返しと折り上がりからの逆写像。",
+    "verification_and_limits": "選択した層・面だけに適用する。紙面全部が動くとは限らない。",
+    "source_ids": [
+      "L16",
+      "L07"
+    ],
+    "tags": [
+      "geometry",
+      "reflection",
+      "shaping"
+    ],
+    "chapter": "01_geometry.md"
+  },
+  {
+    "id": "01-03",
+    "title": "点から点への折り線",
+    "kind": "identity",
+    "assumptions": "異なる2点 p,q",
+    "formula_or_rule": "n=q−p、c=(∥q∥²−∥p∥²)/2。",
+    "design_action": "カドの先端を目標位置に移す折り線を計算。",
+    "verification_and_limits": "p=q は非一意。紙境界・層アクセスを確認。",
+    "source_ids": [
+      "L16",
+      "L18"
+    ],
+    "tags": [
+      "geometry",
+      "axiom",
+      "shaping"
+    ],
+    "chapter": "01_geometry.md"
+  },
+  {
+    "id": "01-04",
+    "title": "折り線同士の交点",
+    "kind": "identity",
+    "assumptions": "p+tu と q+sv、det(u,v)≠0",
+    "formula_or_rule": "t=det(q−p,v)/det(u,v)。",
+    "design_action": "交点を共有頂点として作図する。",
+    "verification_and_limits": "平行・同一直線・線分外の交点は区別。",
+    "source_ids": [
+      "L16"
+    ],
+    "tags": [
+      "geometry",
+      "intersection"
+    ],
+    "chapter": "01_geometry.md"
+  },
+  {
+    "id": "01-05",
+    "title": "角の二等分線",
+    "kind": "identity",
+    "assumptions": "2直線の単位法線 n1,n2",
+    "formula_or_rule": "n1·x−c1=±(n2·x−c2)。",
+    "design_action": "線と線を合わせる作図。",
+    "verification_and_limits": "法線の正規化、平行線の退化、2解の選択。",
+    "source_ids": [
+      "L16",
+      "L18"
+    ],
+    "tags": [
+      "geometry",
+      "axiom"
+    ],
+    "chapter": "01_geometry.md"
+  },
+  {
+    "id": "01-06",
+    "title": "向きと面積",
+    "kind": "identity",
+    "assumptions": "単純多角形の順序付き頂点",
+    "formula_or_rule": "orient(a,b,c)=det(b−a,c−a)、A=1/2·abs(Σ det(v_i,v_{i+1}))。",
+    "design_action": "交差、面の向き、面積を検査。",
+    "verification_and_limits": "自己交差多角形には面積公式だけで合否を出さない。",
+    "source_ids": [
+      "L12"
+    ],
+    "tags": [
+      "geometry",
+      "area",
+      "topology"
+    ],
+    "chapter": "01_geometry.md"
+  },
+  {
+    "id": "01-07",
+    "title": "22.5度の代数体",
+    "kind": "identity",
+    "assumptions": "方向・初期点が Q(√2)、非退化な直線交点",
+    "formula_or_rule": "tan(π/8)=√2−1、(a+b√2)(c+d√2)=(ac+2bd)+(ad+bc)√2。",
+    "design_action": "22.5度刻みの折り線・比率を厳密作図。",
+    "verification_and_limits": "有限小数CPに出力すると近似になる。角度が合うだけでは折れない。",
+    "source_ids": [
+      "L01",
+      "L16"
+    ],
+    "tags": [
+      "geometry",
+      "angle22",
+      "exact"
+    ],
+    "chapter": "01_geometry.md"
+  },
+  {
+    "id": "01-08",
+    "title": "三角形の内心",
+    "kind": "identity",
+    "assumptions": "非退化三角形、a,b,c は対辺長",
+    "formula_or_rule": "I=(aA+bB+cC)/(a+b+c)、r=2Δ/(a+b+c)。",
+    "design_action": "内角二等分線、接円、分子構築の補助。",
+    "verification_and_limits": "内心だけで有効な山谷や分子が定まるわけではない。",
+    "source_ids": [
+      "L05",
+      "L04"
+    ],
+    "tags": [
+      "geometry",
+      "molecule"
+    ],
+    "chapter": "01_geometry.md"
+  },
+  {
+    "id": "01-09",
+    "title": "Huzita–Justin 単折り公理 O1–O4",
+    "kind": "theorem",
+    "assumptions": "理想平面上の点・直線との位置合わせ",
+    "formula_or_rule": "O1 2点を通る、O2 点→点、O3 線→線、O4 点を通り線に垂直。",
+    "design_action": "基本作図の操作候補を定義。",
+    "verification_and_limits": "退化や紙面外を除く。実紙での実行性は別。",
+    "source_ids": [
+      "L16",
+      "L17",
+      "L18"
+    ],
+    "tags": [
+      "axiom",
+      "reference",
+      "geometry"
+    ],
+    "chapter": "01_geometry.md"
+  },
+  {
+    "id": "01-10",
+    "title": "Huzita–Justin O5–O7",
+    "kind": "theorem",
+    "assumptions": "点と直線の指定、理想単折り",
+    "formula_or_rule": "O5 指定点を通り別点を線へ、O6 2点を各指定線へ、O7 点を線へ移し別線に垂直。",
+    "design_action": "非自明な基準点の探索。O6は条件により三次方程式へ帰着。",
+    "verification_and_limits": "複数解・解なし・退化を処理。7公理の順序の表記は文献により確認。",
+    "source_ids": [
+      "L16",
+      "L17",
+      "L18"
+    ],
+    "tags": [
+      "axiom",
+      "reference",
+      "cubic"
+    ],
+    "chapter": "01_geometry.md"
+  },
+  {
+    "id": "01-11",
+    "title": "Beloch折りの方程式化",
+    "kind": "identity",
+    "assumptions": "折り線 n·x=c、∥n∥=1、目標線 m_i·x=d_i",
+    "formula_or_rule": "m_i·(p_i−2(n·p_i−c)n)=d_i (i=1,2)。",
+    "design_action": "O6候補を方程式として解き、基準点構成へ。",
+    "verification_and_limits": "実数解、残差、位置合わせ、有限紙内に折り線があるか検査。",
+    "source_ids": [
+      "L17",
+      "L18"
+    ],
+    "tags": [
+      "axiom",
+      "cubic",
+      "reference"
+    ],
+    "chapter": "01_geometry.md"
+  },
+  {
+    "id": "01-12",
+    "title": "基準点の探索",
+    "kind": "algorithm",
+    "assumptions": "折り操作の有限深さ、許容誤差を固定",
+    "formula_or_rule": "min(操作数,誤差)を別々に記録。位置誤差 e=∥p−p*∥。",
+    "design_action": "ReferenceFinderの発想で再現しやすい基準線を選ぶ。",
+    "verification_and_limits": "短い近似手順を厳密な構成と呼ばない。",
+    "source_ids": [
+      "L16"
+    ],
+    "tags": [
+      "reference",
+      "sequence"
+    ],
+    "chapter": "01_geometry.md"
+  },
+  {
+    "id": "02-01",
+    "title": "内点の角度総和",
+    "kind": "identity",
+    "assumptions": "平らな切れ目のない紙の内部点、扇形が正",
+    "formula_or_rule": "Σα_i=2π。",
+    "design_action": "欠けた扇形、重複線、交差分割の検査。",
+    "verification_and_limits": "境界・穴・円錐面にはそのまま使わない。",
+    "source_ids": [
+      "L07",
+      "L09"
+    ],
+    "tags": [
+      "flat",
+      "vertex",
+      "geometry"
+    ],
+    "chapter": "02_flat_folding.md"
+  },
+  {
+    "id": "02-02",
+    "title": "川崎定理",
+    "kind": "theorem",
+    "assumptions": "平坦な紙の単一内部頂点、全ての指定稜線を完全に折る、山谷未指定",
+    "formula_or_rule": "偶数次数2nで Σα_odd=Σα_even=π。",
+    "design_action": "単頂点の角度条件。山谷未指定の局所平坦折りの特徴付け。",
+    "verification_and_limits": "指定山谷・多頂点の大域層順までは保証しない。",
+    "source_ids": [
+      "L07",
+      "L08",
+      "L09",
+      "L10"
+    ],
+    "tags": [
+      "flat",
+      "vertex",
+      "kawasaki"
+    ],
+    "chapter": "02_flat_folding.md"
+  },
+  {
+    "id": "02-03",
+    "title": "前川定理",
+    "kind": "theorem",
+    "assumptions": "平坦折りした紙の内部頂点、稜線は180度折り返す",
+    "formula_or_rule": "M−V=±2。",
+    "design_action": "山谷割当の枝刈り。",
+    "verification_and_limits": "境界・未折り補助線・立体途中状態は除外。必要条件。",
+    "source_ids": [
+      "L07",
+      "L09",
+      "L10"
+    ],
+    "tags": [
+      "flat",
+      "vertex",
+      "maekawa"
+    ],
+    "chapter": "02_flat_folding.md"
+  },
+  {
+    "id": "02-04",
+    "title": "Big-Little-Big",
+    "kind": "theorem",
+    "assumptions": "狭義局所最小の扇形 α_i<α_{i−1},α_{i+1}、平坦単頂点",
+    "formula_or_rule": "両側の稜線は異なる山谷。",
+    "design_action": "川崎・前川を通る不可能割当を除外。",
+    "verification_and_limits": "等角の連続区間は別処理。これ単独は十分条件でない。",
+    "source_ids": [
+      "L08",
+      "L10"
+    ],
+    "tags": [
+      "flat",
+      "vertex",
+      "blb"
+    ],
+    "chapter": "02_flat_folding.md"
+  },
+  {
+    "id": "02-05",
+    "title": "反例: 局所必要条件の限界",
+    "kind": "example",
+    "assumptions": "扇形を30,60,150,120度とし30度両側をMとする3M1V",
+    "formula_or_rule": "30+150=60+120=180、abs(M−V)=2。",
+    "design_action": "検証器の回帰テスト。",
+    "verification_and_limits": "Big-Little-Bigで拒否する。角度総和・本数のみで合格にしない。",
+    "source_ids": [
+      "L07",
+      "L08"
+    ],
+    "tags": [
+      "flat",
+      "vertex",
+      "counterexample"
+    ],
+    "chapter": "02_flat_folding.md"
+  },
+  {
+    "id": "02-06",
+    "title": "Crimp縮約",
+    "kind": "algorithm",
+    "assumptions": "最小扇形で対向山谷、正の縮約角",
+    "formula_or_rule": "α_new=α_left−α_min+α_right。",
+    "design_action": "単頂点の折り証拠を探索する。",
+    "verification_and_limits": "探索限界、等角退化、順序の証拠を保持。v5の実装は完全判定を主張しない。",
+    "source_ids": [
+      "L08",
+      "L10"
+    ],
+    "tags": [
+      "flat",
+      "vertex",
+      "crimp"
+    ],
+    "chapter": "02_flat_folding.md"
+  },
+  {
+    "id": "02-07",
+    "title": "単頂点山谷の列挙",
+    "kind": "algorithm",
+    "assumptions": "有限次数の候補、固定された角度",
+    "formula_or_rule": "2^d候補を前川・局所条件・縮約で枝刈り。",
+    "design_action": "角度を変更せず有効な割当を探す。",
+    "verification_and_limits": "指数的な全探索を任意サイズに保証しない。",
+    "source_ids": [
+      "L11",
+      "L08"
+    ],
+    "tags": [
+      "flat",
+      "vertex",
+      "mv"
+    ],
+    "chapter": "02_flat_folding.md"
+  },
+  {
+    "id": "02-08",
+    "title": "折り線グラフのEuler関係",
+    "kind": "theorem",
+    "assumptions": "連結な平面埋め込み、紙を穴なし円板とし外部面を除く",
+    "formula_or_rule": "V−E+F=1。",
+    "design_action": "面の再構成・外周検証の補助。",
+    "verification_and_limits": "交点分割と全境界が必要。Euler値だけで妥当性は決まらない。",
+    "source_ids": [
+      "L12",
+      "L13"
+    ],
+    "tags": [
+      "flat",
+      "topology",
+      "faces"
+    ],
+    "chapter": "02_flat_folding.md"
+  },
+  {
+    "id": "02-09",
+    "title": "面の鏡映伝播",
+    "kind": "identity",
+    "assumptions": "平坦折り、面内は等長、折り線を挟む面が完全に裏返る",
+    "formula_or_rule": "T_g=T_f∘R_e。閉路で合成写像=恒等。",
+    "design_action": "元の頂点・部位を折り上がり座標へ対応付ける。",
+    "verification_and_limits": "層順・重なりの物理的矛盾は別判定。",
+    "source_ids": [
+      "L12",
+      "L13"
+    ],
+    "tags": [
+      "flat",
+      "reflection",
+      "faces"
+    ],
+    "chapter": "02_flat_folding.md"
+  },
+  {
+    "id": "02-10",
+    "title": "局所と大域の分離",
+    "kind": "theorem",
+    "assumptions": "一般の多頂点CP",
+    "formula_or_rule": "各内点の局所成立 ⇒ 大域成立、とは言えない。",
+    "design_action": "Oriedita＋独立ソルバーを使う理由。",
+    "verification_and_limits": "大域層順の存在・自己貫通の禁止・入力条件を区別。",
+    "source_ids": [
+      "L12",
+      "L07",
+      "L08"
+    ],
+    "tags": [
+      "flat",
+      "global",
+      "layer"
+    ],
+    "chapter": "02_flat_folding.md"
+  },
+  {
+    "id": "02-11",
+    "title": "層順の変数",
+    "kind": "algorithm",
+    "assumptions": "折り上がりで正面積が重なる面の組",
+    "formula_or_rule": "各重複ペアに上下変数 o_ij、o_ji=−o_ij。",
+    "design_action": "SAT等の制約に変換する。",
+    "verification_and_limits": "順序の推移律だけではヒンジでの巻き込み矛盾を排除できない。",
+    "source_ids": [
+      "L12",
+      "L13"
+    ],
+    "tags": [
+      "flat",
+      "global",
+      "layer",
+      "sat"
+    ],
+    "chapter": "02_flat_folding.md"
+  },
+  {
+    "id": "02-12",
+    "title": "局所セルの層順",
+    "kind": "algorithm",
+    "assumptions": "平面配置の重複領域をセル分割",
+    "formula_or_rule": "各セルで重なる面の上下が整合すること。",
+    "design_action": "表裏・可視面・重なりを算出。",
+    "verification_and_limits": "面対の大域順序条件や折り線をまたぐ拘束は原論文または検証器で確認。",
+    "source_ids": [
+      "L12"
+    ],
+    "tags": [
+      "flat",
+      "layer",
+      "visibility"
+    ],
+    "chapter": "02_flat_folding.md"
+  },
+  {
+    "id": "02-13",
+    "title": "計算量と探索上限",
+    "kind": "theorem",
+    "assumptions": "一般の平坦折り・剛体折りの決定問題",
+    "formula_or_rule": "一般問題にNP困難性の結果がある。",
+    "design_action": "タイムアウトと数学的不可能を区別。",
+    "verification_and_limits": "特定クラスの効率解法を全問題に一般化しない。",
+    "source_ids": [
+      "L12",
+      "T05"
+    ],
+    "tags": [
+      "flat",
+      "global",
+      "complexity"
+    ],
+    "chapter": "02_flat_folding.md"
+  },
+  {
+    "id": "03-01",
+    "title": "重み付き木",
+    "kind": "identity",
+    "assumptions": "連結・閉路なし、正の辺長 ℓ_e",
+    "formula_or_rule": "d_T(i,j)=Σ_{e∈path(i,j)}ℓ_e。",
+    "design_action": "カド、体節、枝分かれを構造化。",
+    "verification_and_limits": "胴・翼幅などは木の枝だけで表せない。面要求も持つ。",
+    "source_ids": [
+      "L02",
+      "L03"
+    ],
+    "tags": [
+      "tree",
+      "flap"
+    ],
+    "chapter": "03_tree_circle_river.md"
+  },
+  {
+    "id": "03-02",
+    "title": "木距離制約",
+    "kind": "theorem",
+    "assumptions": "Tree Theorem の単軸基本形モデル、末端配置・重み",
+    "formula_or_rule": "∥p_i−p_j∥≥s d_T(i,j) (全末端対)。",
+    "design_action": "配置の妥当性を調べる。",
+    "verification_and_limits": "この不等式だけを任意形状・任意の層・幅の存在証明にしない。",
+    "source_ids": [
+      "L02",
+      "L03",
+      "L05"
+    ],
+    "tags": [
+      "tree",
+      "packing",
+      "circle"
+    ],
+    "chapter": "03_tree_circle_river.md"
+  },
+  {
+    "id": "03-03",
+    "title": "木距離の厳密検査",
+    "kind": "identity",
+    "assumptions": "座標・尺度・重みを有理数、s≥0",
+    "formula_or_rule": "slack_ij=∥p_i−p_j∥²−s²d_T(i,j)²。",
+    "design_action": "平方の差を厳密演算で判定する。",
+    "verification_and_limits": "浮動小数入力の文字列化・有理化の範囲を記録。",
+    "source_ids": [
+      "L03",
+      "L05"
+    ],
+    "tags": [
+      "tree",
+      "exact",
+      "packing"
+    ],
+    "chapter": "03_tree_circle_river.md"
+  },
+  {
+    "id": "03-04",
+    "title": "スケール最大化",
+    "kind": "algorithm",
+    "assumptions": "全末端 p_i∈[0,1]²、木距離制約を固定",
+    "formula_or_rule": "maximize s subject to all slack_ij≥0。",
+    "design_action": "SLSQP、多点初期値、配置候補比較。",
+    "verification_and_limits": "非凸。最適性証明がなければ大域最大と呼ばない。",
+    "source_ids": [
+      "L02",
+      "L06"
+    ],
+    "tags": [
+      "tree",
+      "optimization",
+      "packing"
+    ],
+    "chapter": "03_tree_circle_river.md"
+  },
+  {
+    "id": "03-05",
+    "title": "活性経路",
+    "kind": "theorem",
+    "assumptions": "木の定理の構成、紙面上の末端対",
+    "formula_or_rule": "∥p_i−p_j∥=s d_T(i,j)。",
+    "design_action": "分子の構成に必要な活性経路候補を抽出。",
+    "verification_and_limits": "近接等式は数値候補のみ。交差・分割・残余領域を別検証。",
+    "source_ids": [
+      "L03",
+      "L04",
+      "L05"
+    ],
+    "tags": [
+      "tree",
+      "active",
+      "molecule"
+    ],
+    "chapter": "03_tree_circle_river.md"
+  },
+  {
+    "id": "03-06",
+    "title": "末端円の半径",
+    "kind": "theorem",
+    "assumptions": "円川設計における独立末端枝",
+    "formula_or_rule": "r_i=s ℓ_i、∥p_i−p_j∥≥r_i+r_j は末端円同士の非重複。",
+    "design_action": "カドの必要紙領域の初期設計。",
+    "verification_and_limits": "内部枝の距離も必要。円は境界で切れることがある。",
+    "source_ids": [
+      "L02",
+      "L03",
+      "L05"
+    ],
+    "tags": [
+      "circle",
+      "packing",
+      "flap"
+    ],
+    "chapter": "03_tree_circle_river.md"
+  },
+  {
+    "id": "03-07",
+    "title": "角・辺・内部カドの面積",
+    "kind": "identity",
+    "assumptions": "半径rの円の中心が直角角、直線辺、内部にあり、他の境界に届かない",
+    "formula_or_rule": "角 πr²/4、辺 πr²/2、内部 πr²。",
+    "design_action": "長いカドを紙の角・辺に配置する利点を比較。",
+    "verification_and_limits": "実際の折り上がり面積や層厚は別。境界で追加切り取りがあれば計算し直す。",
+    "source_ids": [
+      "L01",
+      "L03"
+    ],
+    "tags": [
+      "circle",
+      "area",
+      "flap"
+    ],
+    "chapter": "03_tree_circle_river.md"
+  },
+  {
+    "id": "03-08",
+    "title": "川領域と内枝",
+    "kind": "principle",
+    "assumptions": "円川設計を採用する樹形図型題材",
+    "formula_or_rule": "内部枝長 ℓ_e に対応する接続距離は sℓ_e。木の切断で葉集合を二分。",
+    "design_action": "内枝を跨ぐ末端対の距離、胴・首・接続の紙を計画。",
+    "verification_and_limits": "単純な円拡張差分はヒューリスティックであり有効な川の証明ではない。",
+    "source_ids": [
+      "L02",
+      "L03",
+      "L06"
+    ],
+    "tags": [
+      "river",
+      "tree",
+      "packing"
+    ],
+    "chapter": "03_tree_circle_river.md"
+  },
+  {
+    "id": "03-09",
+    "title": "川候補の重なり評価",
+    "kind": "heuristic",
+    "assumptions": "平面の予約領域 P_i、面の要求",
+    "formula_or_rule": "conflict=area(P_i∩P_j)、coverage=area(∪P_i)/A_paper。",
+    "design_action": "紙面候補の比較・不足の可視化。",
+    "verification_and_limits": "正しい川の構成・有効経路・山谷の成立は別検証。",
+    "source_ids": [
+      "L02",
+      "L03"
+    ],
+    "tags": [
+      "river",
+      "packing",
+      "area"
+    ],
+    "chapter": "03_tree_circle_river.md"
+  },
+  {
+    "id": "03-10",
+    "title": "Universal Molecule",
+    "kind": "algorithm",
+    "assumptions": "Langの構成に必要な多角形・活性経路と距離条件",
+    "formula_or_rule": "活性経路→領域分割→各分子の構築→境界整合。",
+    "design_action": "任意の適切な木を単軸基本形へ変換する既存アルゴリズムを利用。",
+    "verification_and_limits": "実装は原論文・TreeMakerを確認。v5 radial関数と同一視しない。",
+    "source_ids": [
+      "L04",
+      "L05",
+      "L02"
+    ],
+    "tags": [
+      "molecule",
+      "tree",
+      "external"
+    ],
+    "chapter": "03_tree_circle_river.md"
+  },
+  {
+    "id": "03-11",
+    "title": "Rabbit-ear molecule",
+    "kind": "principle",
+    "assumptions": "対応する三角形領域・境界条件",
+    "formula_or_rule": "角の二等分線・接円中心などの補助作図を利用。",
+    "design_action": "分子構築の局所テンプレートを選択。",
+    "verification_and_limits": "名称が同じでも一般のうさぎ耳折りと分子の境界条件を混同しない。",
+    "source_ids": [
+      "L05",
+      "L04"
+    ],
+    "tags": [
+      "molecule",
+      "triangle"
+    ],
+    "chapter": "03_tree_circle_river.md"
+  },
+  {
+    "id": "03-12",
+    "title": "紙面利用効率",
+    "kind": "metric",
+    "assumptions": "元の正方形の面積 A、用途ごとの材料領域",
+    "formula_or_rule": "η=area(∪P_used)/A。",
+    "design_action": "候補の割当と未利用領域を比較。",
+    "verification_and_limits": "重複領域を二重計上しない。η=1でも美しい・折りやすいとは限らない。",
+    "source_ids": [
+      "L01",
+      "L03"
+    ],
+    "tags": [
+      "packing",
+      "area",
+      "metrics"
+    ],
+    "chapter": "03_tree_circle_river.md"
+  },
+  {
+    "id": "04-01",
+    "title": "22.5度系の設計",
+    "kind": "principle",
+    "assumptions": "斜線・対角線・角二等分線を利用する構造",
+    "formula_or_rule": "方向角 θ=kπ/8 を共有する。",
+    "design_action": "角度基準と再現しやすい折り線を優先した候補を構成。",
+    "verification_and_limits": "多角形やすべての山谷が自動で成立するわけではない。",
+    "source_ids": [
+      "L01",
+      "J01"
+    ],
+    "tags": [
+      "angle22",
+      "method"
+    ],
+    "chapter": "04_design_families.md"
+  },
+  {
+    "id": "04-02",
+    "title": "15度系・30度系",
+    "kind": "principle",
+    "assumptions": "三角形・六角格子に適した題材",
+    "formula_or_rule": "θ=kπ/12 または kπ/6、tan(π/12)=2−√3。",
+    "design_action": "22.5度系に限らず別の角度網を比較。",
+    "verification_and_limits": "混合系の交点は別の代数体になり得る。実際の局所検証が必要。",
+    "source_ids": [
+      "L01",
+      "J01"
+    ],
+    "tags": [
+      "angle15",
+      "angle30",
+      "method"
+    ],
+    "chapter": "04_design_families.md"
+  },
+  {
+    "id": "04-03",
+    "title": "格子蛇腹の基準",
+    "kind": "identity",
+    "assumptions": "一辺LをN等分、N正整数",
+    "formula_or_rule": "pitch=L/N、格子点 (i pitch,j pitch)。",
+    "design_action": "蛇腹・ガジェットの共通座標。",
+    "verification_and_limits": "単なる格子や直交蛇腹では任意のカド構成を実現しない。",
+    "source_ids": [
+      "L01",
+      "L15",
+      "J05"
+    ],
+    "tags": [
+      "box",
+      "grid"
+    ],
+    "chapter": "04_design_families.md"
+  },
+  {
+    "id": "04-04",
+    "title": "L1距離",
+    "kind": "identity",
+    "assumptions": "直交格子上の水平・垂直の最短経路",
+    "formula_or_rule": "d1(p,q)=abs(px−qx)+abs(py−qy)。",
+    "design_action": "格子経路の長さ・候補探索。",
+    "verification_and_limits": "折り紙の一般のカド長や木距離の十分条件とはしない。",
+    "source_ids": [
+      "L15"
+    ],
+    "tags": [
+      "box",
+      "grid",
+      "packing"
+    ],
+    "chapter": "04_design_families.md"
+  },
+  {
+    "id": "04-05",
+    "title": "L∞距離と矩形配置",
+    "kind": "identity",
+    "assumptions": "軸平行の同型正方形領域",
+    "formula_or_rule": "d∞(p,q)=max(abs(dx),abs(dy))。半辺長 r1,r2 の非重複条件 d∞≥r1+r2。",
+    "design_action": "正方形予約領域の干渉を調べる。",
+    "verification_and_limits": "これは矩形幾何の条件であり蛇腹設計定理とは別。",
+    "source_ids": [
+      "L15"
+    ],
+    "tags": [
+      "box",
+      "packing",
+      "grid"
+    ],
+    "chapter": "04_design_families.md"
+  },
+  {
+    "id": "04-06",
+    "title": "ストレッチ・ガジェット",
+    "kind": "principle",
+    "assumptions": "カド間の接続、指定された格子・境界ポート",
+    "formula_or_rule": "互いに接する境界頂点・折り線・山谷・層の対応が一致すること。",
+    "design_action": "Box Pleating Studioなどで対応する部品を選ぶ。",
+    "verification_and_limits": "Kamiya patternやGOPSを単なる格子拡張で代用しない。",
+    "source_ids": [
+      "L15",
+      "L01"
+    ],
+    "tags": [
+      "box",
+      "gadget",
+      "stretch"
+    ],
+    "chapter": "04_design_families.md"
+  },
+  {
+    "id": "04-07",
+    "title": "角カド・辺カド・内部カド",
+    "kind": "principle",
+    "assumptions": "正方形一枚の動物など",
+    "formula_or_rule": "紙端の利用、内カドの層アクセス、根元幅を比較。",
+    "design_action": "長い翼・短い耳・厚い脚の配分。",
+    "verification_and_limits": "内カドの存在だけでは表に出せない。",
+    "source_ids": [
+      "L01",
+      "J01",
+      "J02"
+    ],
+    "tags": [
+      "flap",
+      "box",
+      "allocation"
+    ],
+    "chapter": "04_design_families.md"
+  },
+  {
+    "id": "04-08",
+    "title": "基本形選択",
+    "kind": "heuristic",
+    "assumptions": "対象の特徴が既存の構造で表せる",
+    "formula_or_rule": "必要カド・面・接続・幅・追加操作のコストを比較。",
+    "design_action": "鶴・魚・カエル・座布団・風船・凧などの候補。",
+    "verification_and_limits": "基本形ごとの正確な部位数は実際のCPと折り上がりで確認。",
+    "source_ids": [
+      "J01",
+      "J02",
+      "L01"
+    ],
+    "tags": [
+      "base",
+      "method"
+    ],
+    "chapter": "04_design_families.md"
+  },
+  {
+    "id": "04-09",
+    "title": "付加法（グラフト）",
+    "kind": "principle",
+    "assumptions": "元の構造を保ち追加部位の領域が必要",
+    "formula_or_rule": "同一正方形内に帯を確保し既存領域を再配置する。",
+    "design_action": "指・角・翼の追加、接続部の拡張。",
+    "verification_and_limits": "単純縮尺・線分挿入だけでは局所・大域整合を保証しない。",
+    "source_ids": [
+      "L01",
+      "J01",
+      "J03"
+    ],
+    "tags": [
+      "graft",
+      "allocation"
+    ],
+    "chapter": "04_design_families.md"
+  },
+  {
+    "id": "04-10",
+    "title": "カド割り",
+    "kind": "principle",
+    "assumptions": "広いカドから複数の先端を形成したい",
+    "formula_or_rule": "元の長さ・幅・層の予算内で子カドへ材料を配分。",
+    "design_action": "耳2本、指、角、ひづめ。",
+    "verification_and_limits": "元の先端・肩の頂点数が増えても独立可動カドとは限らない。",
+    "source_ids": [
+      "L01",
+      "J01",
+      "J04"
+    ],
+    "tags": [
+      "flap",
+      "split",
+      "shaping"
+    ],
+    "chapter": "04_design_families.md"
+  },
+  {
+    "id": "04-11",
+    "title": "六角蛇腹",
+    "kind": "principle",
+    "assumptions": "三方向の格子が適する題材",
+    "formula_or_rule": "方向 0,π/3,2π/3 の格子基底を利用する。",
+    "design_action": "三角形・六角形モチーフや異なる紙配分候補。",
+    "verification_and_limits": "既存の直交蛇腹をそのまま流用しない。",
+    "source_ids": [
+      "L01",
+      "T12"
+    ],
+    "tags": [
+      "hex",
+      "grid",
+      "method"
+    ],
+    "chapter": "04_design_families.md"
+  },
+  {
+    "id": "04-12",
+    "title": "インサイドアウト・色変え",
+    "kind": "principle",
+    "assumptions": "表裏が異なる紙、無切断",
+    "formula_or_rule": "見えるセルの最上層面と表裏の向きを指定する。",
+    "design_action": "目・腹・羽の模様などを設計。",
+    "verification_and_limits": "線画の色と実際の紙色を混同しない。",
+    "source_ids": [
+      "J02",
+      "T04"
+    ],
+    "tags": [
+      "color",
+      "visibility",
+      "shaping"
+    ],
+    "chapter": "04_design_families.md"
+  },
+  {
+    "id": "05-01",
+    "title": "谷折り・山折り",
+    "kind": "principle",
+    "assumptions": "基準面と見る側を固定",
+    "formula_or_rule": "山谷は紙の向きに依存。裏返すと符号が反転。",
+    "design_action": "すべての稜線に意味ある割当を記録。",
+    "verification_and_limits": "画面の赤青表示と形式のコード対応はツールで確認。",
+    "source_ids": [
+      "J01",
+      "L07"
+    ],
+    "tags": [
+      "technique",
+      "mv"
+    ],
+    "chapter": "05_folding_operations.md"
+  },
+  {
+    "id": "05-02",
+    "title": "中割り折り",
+    "kind": "principle",
+    "assumptions": "折り畳んだカドと開ける層がある",
+    "formula_or_rule": "カドを開いて山谷を局所変更し内側へ反転。",
+    "design_action": "頭・首・尾・脚の方向を変える。",
+    "verification_and_limits": "影響層と開閉のアクセス、戻したCPを検証。",
+    "source_ids": [
+      "J01",
+      "J04"
+    ],
+    "tags": [
+      "reverse",
+      "technique",
+      "shaping"
+    ],
+    "chapter": "05_folding_operations.md"
+  },
+  {
+    "id": "05-03",
+    "title": "かぶせ折り",
+    "kind": "principle",
+    "assumptions": "外側に回り込めるカド・層がある",
+    "formula_or_rule": "カドを反対側へ包むように反転。",
+    "design_action": "くちばし、耳、尾の方向・表裏。",
+    "verification_and_limits": "内割りとの区別、層順・厚み・隠れた面の確認。",
+    "source_ids": [
+      "J01",
+      "J04"
+    ],
+    "tags": [
+      "reverse",
+      "technique",
+      "shaping"
+    ],
+    "chapter": "05_folding_operations.md"
+  },
+  {
+    "id": "05-04",
+    "title": "つぶし折り",
+    "kind": "principle",
+    "assumptions": "袋状の層と開ける口",
+    "formula_or_rule": "袋を開き、局所面を広げて再平坦化。",
+    "design_action": "顔や体の幅、脚の根元。",
+    "verification_and_limits": "袋の存在・両側の接続・折り線位置を記録。",
+    "source_ids": [
+      "J01",
+      "J04"
+    ],
+    "tags": [
+      "squash",
+      "technique",
+      "shaping"
+    ],
+    "chapter": "05_folding_operations.md"
+  },
+  {
+    "id": "05-05",
+    "title": "うさぎ耳折り",
+    "kind": "principle",
+    "assumptions": "局所三角形領域とカドの方向が決まる",
+    "formula_or_rule": "角二等分線を用いることが多い。山谷は構造ごとに確定。",
+    "design_action": "細い立ち上がり、突出部の方向付け。",
+    "verification_and_limits": "一般に3本の線を引くだけでは完成しない。",
+    "source_ids": [
+      "J01",
+      "L05"
+    ],
+    "tags": [
+      "rabbit-ear",
+      "technique"
+    ],
+    "chapter": "05_folding_operations.md"
+  },
+  {
+    "id": "05-06",
+    "title": "花弁折り",
+    "kind": "principle",
+    "assumptions": "開ける袋状の基本形・先端と両側の余地",
+    "formula_or_rule": "先端を引き上げながら両辺を折り込む。",
+    "design_action": "長いカドや先端を作る。",
+    "verification_and_limits": "展開図内で実際にその層を開けられるか確認。",
+    "source_ids": [
+      "J01",
+      "J04"
+    ],
+    "tags": [
+      "petal",
+      "base",
+      "technique"
+    ],
+    "chapter": "05_folding_operations.md"
+  },
+  {
+    "id": "05-07",
+    "title": "沈め折り",
+    "kind": "principle",
+    "assumptions": "押し込む頂点と周囲の環状構造",
+    "formula_or_rule": "頂点近傍を反転し周囲の層へ収める。",
+    "design_action": "太さ調整・カドの短縮・不要な突出の処理。",
+    "verification_and_limits": "開いた沈めと閉じた沈めを分け、層アクセスと周辺の稜線を調べる。",
+    "source_ids": [
+      "J04",
+      "J01"
+    ],
+    "tags": [
+      "sink",
+      "technique",
+      "shaping"
+    ],
+    "chapter": "05_folding_operations.md"
+  },
+  {
+    "id": "05-08",
+    "title": "段折り・プリーツ",
+    "kind": "principle",
+    "assumptions": "複数の平行または角度のある折り線",
+    "formula_or_rule": "平行な2本の鏡映の合成は法線方向の距離2wの平行移動（間隔w）。",
+    "design_action": "カドをずらす、短くする、輪郭を分節化する。",
+    "verification_and_limits": "これは平面鏡映の恒等式。実際の選択層・可動性は別。",
+    "source_ids": [
+      "J04",
+      "L01"
+    ],
+    "tags": [
+      "crimp",
+      "pleat",
+      "technique"
+    ],
+    "chapter": "05_folding_operations.md"
+  },
+  {
+    "id": "05-09",
+    "title": "スイベル・回転折り",
+    "kind": "principle",
+    "assumptions": "折り線が連動する面群",
+    "formula_or_rule": "折り線の交点と角度の変化を追跡。",
+    "design_action": "首・関節・幅・方向の調整。",
+    "verification_and_limits": "紙の伸びで無理に合わせない。操作後の局所・大域検証が必要。",
+    "source_ids": [
+      "J04",
+      "J01"
+    ],
+    "tags": [
+      "swivel",
+      "technique",
+      "shaping"
+    ],
+    "chapter": "05_folding_operations.md"
+  },
+  {
+    "id": "05-10",
+    "title": "ロック・差し込み",
+    "kind": "principle",
+    "assumptions": "接着剤なし、差し込み口と保持層あり",
+    "formula_or_rule": "入口・幅・挿入方向・抜け止めを設計。",
+    "design_action": "作品が開くのを防ぎ、姿勢を保持する。",
+    "verification_and_limits": "静的画像では保持力を証明できない。実紙確認。",
+    "source_ids": [
+      "J02",
+      "J04"
+    ],
+    "tags": [
+      "lock",
+      "sequence",
+      "material"
+    ],
+    "chapter": "05_folding_operations.md"
+  },
+  {
+    "id": "05-11",
+    "title": "構造と仕上げの分離",
+    "kind": "heuristic",
+    "assumptions": "動物・人物・立体作品",
+    "formula_or_rule": "必要な紙を基本形で確保し、局所技法で形を整える。",
+    "design_action": "すべての目鼻や丸みを初期CPに過剰に符号化しない。",
+    "verification_and_limits": "無理な後加工や禁止接着剤に依存しない。",
+    "source_ids": [
+      "J02",
+      "J03",
+      "J04"
+    ],
+    "tags": [
+      "shaping",
+      "method"
+    ],
+    "chapter": "05_folding_operations.md"
+  },
+  {
+    "id": "06-01",
+    "title": "面の等長写像",
+    "kind": "identity",
+    "assumptions": "理想的な剛体面、面内点 a,b",
+    "formula_or_rule": "∥X_a−X_b∥²=∥p_a−p_b∥²。",
+    "design_action": "3D最適化の制約。",
+    "verification_and_limits": "辺長だけでは非三角形の曲げを防げない。三角分割・面の平面性・対角線も検査。",
+    "source_ids": [
+      "T08",
+      "T09"
+    ],
+    "tags": [
+      "3d",
+      "rigid",
+      "isometry"
+    ],
+    "chapter": "06_rigid_3d.md"
+  },
+  {
+    "id": "06-02",
+    "title": "Rodriguesの回転",
+    "kind": "identity",
+    "assumptions": "単位軸 u、回転角 ρ、軸上点 o",
+    "formula_or_rule": "X=o+cosρ·v+sinρ·(u×v)+(1−cosρ)u(u·v)、v=x−o。",
+    "design_action": "折り線をヒンジとして面を回転。",
+    "verification_and_limits": "軸の向き・符号・回転順序を統一。",
+    "source_ids": [
+      "T08",
+      "T09"
+    ],
+    "tags": [
+      "3d",
+      "hinge",
+      "rotation"
+    ],
+    "chapter": "06_rigid_3d.md"
+  },
+  {
+    "id": "06-03",
+    "title": "剛体面変換",
+    "kind": "identity",
+    "assumptions": "同一面に属する点、回転 Q∈SO(3)",
+    "formula_or_rule": "X_f(p)=Q_f(p_x,p_y,0)^T+t_f、Q_f^TQ_f=I、detQ_f=1。",
+    "design_action": "面ごとの姿勢表現。",
+    "verification_and_limits": "ヒンジで共有頂点が一致、閉路で整合すること。",
+    "source_ids": [
+      "T08",
+      "T09"
+    ],
+    "tags": [
+      "3d",
+      "rigid",
+      "faces"
+    ],
+    "chapter": "06_rigid_3d.md"
+  },
+  {
+    "id": "06-04",
+    "title": "符号付き折り角",
+    "kind": "identity",
+    "assumptions": "向きを揃えた単位面法線 n1,n2、稜線単位方向 u",
+    "formula_or_rule": "ρ=atan2(u·(n1×n2),n1·n2)。",
+    "design_action": "目標ヒンジ角を比較。",
+    "verification_and_limits": "面法線の向き・稜線方向の規約次第で符号が変わる。±π境界の扱いを統一。",
+    "source_ids": [
+      "T09",
+      "T11"
+    ],
+    "tags": [
+      "3d",
+      "angle",
+      "hinge"
+    ],
+    "chapter": "06_rigid_3d.md"
+  },
+  {
+    "id": "06-05",
+    "title": "頂点周りの閉路条件",
+    "kind": "identity",
+    "assumptions": "剛体面と指定ヒンジ、共通座標へ変換した回転",
+    "formula_or_rule": "順序付き回転の積 Q1…Qk=I。",
+    "design_action": "折り角の相互整合を検査。",
+    "verification_and_limits": "任意の角度を独立指定できない。条件を満たしても衝突検査が必要。",
+    "source_ids": [
+      "T08",
+      "T09",
+      "T11"
+    ],
+    "tags": [
+      "3d",
+      "rigid",
+      "closure"
+    ],
+    "chapter": "06_rigid_3d.md"
+  },
+  {
+    "id": "06-06",
+    "title": "静的3D最適化",
+    "kind": "algorithm",
+    "assumptions": "目標点・折り角・辺長の誤差を定義",
+    "formula_or_rule": "min Σw_e(∥X_i−X_j∥−ℓ_e)²+Σw_h wrap(ρ_h−ρ*_h)²+Σw_p∥X_p−X*_p∥²。",
+    "design_action": "候補姿勢の数値計算。",
+    "verification_and_limits": "重みを明示し、残差を個別検査。収束は証明・無衝突・折り順ではない。",
+    "source_ids": [
+      "T06",
+      "T07",
+      "T08"
+    ],
+    "tags": [
+      "3d",
+      "optimization",
+      "shaping"
+    ],
+    "chapter": "06_rigid_3d.md"
+  },
+  {
+    "id": "06-07",
+    "title": "剛体折りの連続経路",
+    "kind": "principle",
+    "assumptions": "初期と目標の剛体折り状態",
+    "formula_or_rule": "連続 X(t)、全tで等長・ヒンジ整合・許された接触のみ。",
+    "design_action": "実行可能な折り運動を定義。",
+    "verification_and_limits": "有限サンプルだけでは間の衝突を証明できない。",
+    "source_ids": [
+      "T05",
+      "T08",
+      "T11"
+    ],
+    "tags": [
+      "3d",
+      "motion",
+      "collision"
+    ],
+    "chapter": "06_rigid_3d.md"
+  },
+  {
+    "id": "06-08",
+    "title": "衝突検査",
+    "kind": "algorithm",
+    "assumptions": "3D三角形群と隣接関係",
+    "formula_or_rule": "AABBで候補抽出→三角形交差を狭域検査。",
+    "design_action": "自己貫通の可能性を検出。",
+    "verification_and_limits": "AABB重複は衝突確定でない。隣接接触・完全平坦重複・厚さ・連続時間を分ける。",
+    "source_ids": [
+      "T08",
+      "T05"
+    ],
+    "tags": [
+      "3d",
+      "collision"
+    ],
+    "chapter": "06_rigid_3d.md"
+  },
+  {
+    "id": "06-09",
+    "title": "Origami Simulator",
+    "kind": "tool",
+    "assumptions": "CPと対応する折り角・形式",
+    "formula_or_rule": "コンプライアントな動的数値計算を利用する。",
+    "design_action": "候補の姿勢・動きの観察。",
+    "verification_and_limits": "変形許容・残差・自己貫通を確認。実紙折順や剛体折り証明ではない。",
+    "source_ids": [
+      "T06",
+      "T07"
+    ],
+    "tags": [
+      "3d",
+      "simulator",
+      "tool"
+    ],
+    "chapter": "06_rigid_3d.md"
+  },
+  {
+    "id": "06-10",
+    "title": "Origamizer",
+    "kind": "algorithm",
+    "assumptions": "対象多面体とアルゴリズムの仮定",
+    "formula_or_rule": "面対応と余剰紙のタックを用いる逆設計。",
+    "design_action": "カド主体でない立体形状の別ルート。",
+    "verification_and_limits": "任意の指定面積・用紙寸法・紙厚・折りやすさ・生物造形を保証しない。",
+    "source_ids": [
+      "T01",
+      "T02",
+      "T03"
+    ],
+    "tags": [
+      "3d",
+      "origamizer",
+      "inverse"
+    ],
+    "chapter": "06_rigid_3d.md"
+  },
+  {
+    "id": "06-11",
+    "title": "平面シルエットの一般構成",
+    "kind": "theorem",
+    "assumptions": "論文の条件を満たす連結多角形領域、十分な紙と尺度",
+    "formula_or_rule": "理想モデルでは指定のスケール付き平面輪郭を折りで構成できる。",
+    "design_action": "輪郭主体の課題の理論的参照。",
+    "verification_and_limits": "紙利用効率・厚さ・少ない折り数・自立性を保証しない。",
+    "source_ids": [
+      "T04"
+    ],
+    "tags": [
+      "silhouette",
+      "inverse",
+      "flat"
+    ],
+    "chapter": "06_rigid_3d.md"
+  },
+  {
+    "id": "07-01",
+    "title": "平行蛇腹の一次元鏡映",
+    "kind": "identity",
+    "assumptions": "1Dの紙帯を位置 x_i で完全折り",
+    "formula_or_rule": "各区間の傾きは±1で折り位置ごとに反転。隣接区間の位置は連続。",
+    "design_action": "幅・投影長・重複区間の計算。",
+    "verification_and_limits": "層順や厚さは別途判定。",
+    "source_ids": [
+      "T21",
+      "T18"
+    ],
+    "tags": [
+      "pleat",
+      "strip",
+      "flat"
+    ],
+    "chapter": "07_tessellation_curves.md"
+  },
+  {
+    "id": "07-02",
+    "title": "周期セルの並進",
+    "kind": "identity",
+    "assumptions": "周期格子基底 a,b、セルの局所位置 p",
+    "formula_or_rule": "p_ij=p+i a+j b。",
+    "design_action": "同じ折り単位を周期配置。",
+    "verification_and_limits": "周期境界の線・頂点・山谷・層接続を確認。",
+    "source_ids": [
+      "T12",
+      "T13"
+    ],
+    "tags": [
+      "tessellation",
+      "grid"
+    ],
+    "chapter": "07_tessellation_curves.md"
+  },
+  {
+    "id": "07-03",
+    "title": "ねじり折り",
+    "kind": "principle",
+    "assumptions": "多角形領域、周囲のプリーツ接続",
+    "formula_or_rule": "中心多角形と接続する各辺の方向・幅を対応付ける。",
+    "design_action": "正方形・三角形・六角形ツイストによる反復模様。",
+    "verification_and_limits": "単独のツイストから全格子の成立を推論しない。",
+    "source_ids": [
+      "T12",
+      "T13",
+      "T14"
+    ],
+    "tags": [
+      "twist",
+      "tessellation"
+    ],
+    "chapter": "07_tessellation_curves.md"
+  },
+  {
+    "id": "07-04",
+    "title": "タイル境界の一致",
+    "kind": "algorithm",
+    "assumptions": "隣り合う2つのセルが共通辺を持つ",
+    "formula_or_rule": "辺上の折り線端点集合・山谷・紙面対応を比較。",
+    "design_action": "部品の接続時に不連続な折り線を除外。",
+    "verification_and_limits": "全頂点・全層・立体の閉路条件を追加検証。",
+    "source_ids": [
+      "T12",
+      "T14"
+    ],
+    "tags": [
+      "tessellation",
+      "gadget"
+    ],
+    "chapter": "07_tessellation_curves.md"
+  },
+  {
+    "id": "07-05",
+    "title": "Miura-ori",
+    "kind": "principle",
+    "assumptions": "同形平行四辺形の標準周期パターン",
+    "formula_or_rule": "面の辺長 a,b と内角 α、π−α を設計パラメータにする。",
+    "design_action": "平行四辺形の規則的な展開・折り畳み。",
+    "verification_and_limits": "任意の四辺形格子が1自由度・剛体折りになるわけではない。",
+    "source_ids": [
+      "T09",
+      "T10"
+    ],
+    "tags": [
+      "miura",
+      "tessellation",
+      "rigid"
+    ],
+    "chapter": "07_tessellation_curves.md"
+  },
+  {
+    "id": "07-06",
+    "title": "四辺形格子の可動性",
+    "kind": "principle",
+    "assumptions": "剛体折り可能な四辺形モチーフ・頂点",
+    "formula_or_rule": "隣接ヒンジ角の整合と閉路条件を解く。",
+    "design_action": "曲面に近い蛇腹や可動パターンの候補。",
+    "verification_and_limits": "局所可動性は大域可動性の十分条件でない。",
+    "source_ids": [
+      "T09",
+      "T11"
+    ],
+    "tags": [
+      "quad",
+      "rigid",
+      "tessellation"
+    ],
+    "chapter": "07_tessellation_curves.md"
+  },
+  {
+    "id": "07-07",
+    "title": "曲線折りと可展性",
+    "kind": "theorem",
+    "assumptions": "平面紙の滑らかな等長埋め込みの領域",
+    "formula_or_rule": "ガウス曲率 K=0（折り線・特異点を除く滑らかな領域）。",
+    "design_action": "球面的な丸みを完全な滑らか等長面と誤認しない。",
+    "verification_and_limits": "紙の伸縮・折り目の特異性・微細なシワ・近似面を分ける。",
+    "source_ids": [
+      "T15",
+      "T17",
+      "T22"
+    ],
+    "tags": [
+      "curved",
+      "3d",
+      "geometry"
+    ],
+    "chapter": "07_tessellation_curves.md"
+  },
+  {
+    "id": "07-08",
+    "title": "円筒の等長写像",
+    "kind": "identity",
+    "assumptions": "幅方向を長さ座標uとする平面紙、R>0",
+    "formula_or_rule": "X(u,v)=(R cos(u/R),R sin(u/R),v)、誘導計量 du²+dv²。",
+    "design_action": "紙を伸ばさず円筒状に湾曲させる数学例。",
+    "verification_and_limits": "閉じる継ぎ目・自己重複・保持力の保証なし。",
+    "source_ids": [
+      "T15",
+      "T17"
+    ],
+    "tags": [
+      "curved",
+      "3d"
+    ],
+    "chapter": "07_tessellation_curves.md"
+  },
+  {
+    "id": "07-09",
+    "title": "曲線折りの反例",
+    "kind": "theorem",
+    "assumptions": "Demaineらの標準直線プリーツのhyparモデル",
+    "formula_or_rule": "想定されたCPだけでは理想ゼロ厚紙で成立しない事例がある。",
+    "design_action": "見た目に折れている写真と数学モデルの違いを学ぶ。",
+    "verification_and_limits": "追加折り線・紙の変形・モデル仮定が異なる可能性。",
+    "source_ids": [
+      "T16",
+      "T22"
+    ],
+    "tags": [
+      "curved",
+      "counterexample",
+      "rigid"
+    ],
+    "chapter": "07_tessellation_curves.md"
+  },
+  {
+    "id": "07-10",
+    "title": "折り切り定理",
+    "kind": "theorem",
+    "assumptions": "一回の直線切断を許した数学的問題",
+    "formula_or_rule": "平面グラフの指定線分群を折って一回の直線切断で得る定理。",
+    "design_action": "切断を許す別の研究の理解。",
+    "verification_and_limits": "無切断条件のSkillでは候補生成に使用禁止。",
+    "source_ids": [
+      "T20"
+    ],
+    "tags": [
+      "cut",
+      "excluded"
+    ],
+    "chapter": "07_tessellation_curves.md"
+  },
+  {
+    "id": "08-01",
+    "title": "厚さの単純見積もり",
+    "kind": "estimate",
+    "assumptions": "同じ厚さtの紙が圧縮されずN層積層",
+    "formula_or_rule": "h≈N t。",
+    "design_action": "局所的な厚みの危険箇所を比較。",
+    "verification_and_limits": "実際の折り曲げ半径、圧縮、湿度、隙間を含まない。",
+    "source_ids": [
+      "T18",
+      "J02"
+    ],
+    "tags": [
+      "paper",
+      "thickness"
+    ],
+    "chapter": "08_material_and_evaluation.md"
+  },
+  {
+    "id": "08-02",
+    "title": "坪量と厚さ",
+    "kind": "identity",
+    "assumptions": "均一な見かけ密度 ρ、面密度 g",
+    "formula_or_rule": "t=g/ρ（kg/m² と kg/m³ を使用）。",
+    "design_action": "密度が測れている場合のみ厚さの推定。",
+    "verification_and_limits": "GSMだけでは厚さは不明。実測を優先。",
+    "source_ids": [
+      "T18",
+      "J02"
+    ],
+    "tags": [
+      "paper",
+      "thickness",
+      "material"
+    ],
+    "chapter": "08_material_and_evaluation.md"
+  },
+  {
+    "id": "08-03",
+    "title": "曲げひずみの簡易モデル",
+    "kind": "estimate",
+    "assumptions": "均質薄板、曲げ半径 R、中立面が中央、t≪R",
+    "formula_or_rule": "外表面ひずみの大きさ ε≈t/(2R)。",
+    "design_action": "小半径の折りと紙厚の干渉を比較。",
+    "verification_and_limits": "塑性折り目・繊維破断・湿り紙には定量適用できない。",
+    "source_ids": [
+      "T08",
+      "T18"
+    ],
+    "tags": [
+      "paper",
+      "thickness",
+      "curved"
+    ],
+    "chapter": "08_material_and_evaluation.md"
+  },
+  {
+    "id": "08-04",
+    "title": "ウェットフォールディング",
+    "kind": "principle",
+    "assumptions": "適切な紙・湿度・材料条件",
+    "formula_or_rule": "湿らせた紙を形づけ乾燥後に保持させる。",
+    "design_action": "曲線や動物の表情を整える。",
+    "verification_and_limits": "接着剤・追加材料が禁止なら使わない。材料条件を開示し実紙確認。",
+    "source_ids": [
+      "T19",
+      "J02"
+    ],
+    "tags": [
+      "paper",
+      "wet",
+      "shaping"
+    ],
+    "chapter": "08_material_and_evaluation.md"
+  },
+  {
+    "id": "08-05",
+    "title": "折り順と平坦状態",
+    "kind": "principle",
+    "assumptions": "開始用紙からの実行を求める場合",
+    "formula_or_rule": "各操作の前後状態、動く面群、固定面群、層アクセスを記録。",
+    "design_action": "DEFOXの折図・工程表示と照合。",
+    "verification_and_limits": "平坦状態の存在から実行可能な折順を推論しない。",
+    "source_ids": [
+      "T05",
+      "J02"
+    ],
+    "tags": [
+      "sequence",
+      "defox"
+    ],
+    "chapter": "08_material_and_evaluation.md"
+  },
+  {
+    "id": "08-06",
+    "title": "面積保存",
+    "kind": "identity",
+    "assumptions": "面内等長な折り、面を重複なく分割",
+    "formula_or_rule": "ΣA_f=A_paper。平坦投影の合併面積 A_union≤ΣA_f。",
+    "design_action": "面分割・材料対応の検査。",
+    "verification_and_limits": "投影で重なる面が多いのは自然。合併と合計を区別。",
+    "source_ids": [
+      "L12",
+      "T01"
+    ],
+    "tags": [
+      "area",
+      "faces",
+      "validation"
+    ],
+    "chapter": "08_material_and_evaluation.md"
+  },
+  {
+    "id": "08-07",
+    "title": "材料点の位置",
+    "kind": "identity",
+    "assumptions": "元の頂点や面上の材料点、面写像T_f",
+    "formula_or_rule": "q=T_f(p)。三角形内なら q=Σλ_i q_i、Σλ_i=1。",
+    "design_action": "耳・根元・鼻・翼面を追跡。",
+    "verification_and_limits": "複数の面に属する点は一致確認。可視性は別。",
+    "source_ids": [
+      "L12",
+      "L13"
+    ],
+    "tags": [
+      "feature",
+      "geometry",
+      "validation"
+    ],
+    "chapter": "08_material_and_evaluation.md"
+  },
+  {
+    "id": "08-08",
+    "title": "部位の長さ・幅",
+    "kind": "metric",
+    "assumptions": "先端・根元・幅の2点を材料対応で確定",
+    "formula_or_rule": "L=∥tip−root∥、W=∥left−right∥。",
+    "design_action": "目標と同じビュー・尺度で測定。",
+    "verification_and_limits": "投影長・曲線長・根元幅を混同しない。",
+    "source_ids": [
+      "J02",
+      "L03"
+    ],
+    "tags": [
+      "feature",
+      "metrics",
+      "shaping"
+    ],
+    "chapter": "08_material_and_evaluation.md"
+  },
+  {
+    "id": "08-09",
+    "title": "寸法の相対誤差",
+    "kind": "metric",
+    "assumptions": "正の目標値 t、実測値 m、尺度固定",
+    "formula_or_rule": "e=abs(m−t)/t。",
+    "design_action": "要求寸法の個別合否。",
+    "verification_and_limits": "t=0では絶対誤差を使用。候補ごとに尺度を変えない。",
+    "source_ids": [
+      "J02"
+    ],
+    "tags": [
+      "feature",
+      "metrics"
+    ],
+    "chapter": "08_material_and_evaluation.md"
+  },
+  {
+    "id": "08-10",
+    "title": "左右対称性",
+    "kind": "metric",
+    "assumptions": "対応する左右材料点、対称軸が固定",
+    "formula_or_rule": "e_sym=∥q_L−R_axis(q_R)∥/L_ref。",
+    "design_action": "左右の耳・翼・脚の位置差を測る。",
+    "verification_and_limits": "紙面の非対称配置を不合格にしない。完成形の対称性を評価。",
+    "source_ids": [
+      "J02",
+      "L03"
+    ],
+    "tags": [
+      "feature",
+      "symmetry"
+    ],
+    "chapter": "08_material_and_evaluation.md"
+  },
+  {
+    "id": "08-11",
+    "title": "シルエットIoU",
+    "kind": "metric",
+    "assumptions": "同じビュー・登録済み輪郭集合 A,B",
+    "formula_or_rule": "IoU=area(A∩B)/area(A∪B)。",
+    "design_action": "外形の定量比較。",
+    "verification_and_limits": "部位対応、3D一致、物理成立を保証しない。登録条件を固定。",
+    "source_ids": [
+      "T04"
+    ],
+    "tags": [
+      "silhouette",
+      "metrics"
+    ],
+    "chapter": "08_material_and_evaluation.md"
+  },
+  {
+    "id": "08-12",
+    "title": "層数と可視面",
+    "kind": "metric",
+    "assumptions": "平坦状態の重複セル、層順序あり",
+    "formula_or_rule": "N_max=max_cell N(cell)、可視面積=Σセル面積（最上層面のID別）。",
+    "design_action": "埋没部位、色、厚みを評価。",
+    "verification_and_limits": "層順序不明なら可視判定はunknown。",
+    "source_ids": [
+      "L12",
+      "T18"
+    ],
+    "tags": [
+      "layer",
+      "visibility",
+      "thickness"
+    ],
+    "chapter": "08_material_and_evaluation.md"
+  },
+  {
+    "id": "08-13",
+    "title": "折り線数・頂点数",
+    "kind": "metric",
+    "assumptions": "交差分割済みCP、境界と補助線を区別",
+    "formula_or_rule": "V_int=内部頂点数、E_MV=山谷の原子線分数。",
+    "design_action": "同じ正規化規則で候補の複雑さを比較。",
+    "verification_and_limits": "線分数は折り工程数と異なる。",
+    "source_ids": [
+      "L13",
+      "J01"
+    ],
+    "tags": [
+      "metrics",
+      "complexity"
+    ],
+    "chapter": "08_material_and_evaluation.md"
+  },
+  {
+    "id": "08-14",
+    "title": "独立した評価ゲート",
+    "kind": "heuristic",
+    "assumptions": "研究・成果物の要件が複数",
+    "formula_or_rule": "全必須ゲートの論理積。unknownをpassに含めない。",
+    "design_action": "平坦折り、部位、形状、折順、実紙を別々に評価。",
+    "verification_and_limits": "スコア平均で禁止条件違反を相殺しない。",
+    "source_ids": [
+      "L12",
+      "T05",
+      "J02"
+    ],
+    "tags": [
+      "validation",
+      "metrics"
+    ],
+    "chapter": "08_material_and_evaluation.md"
+  },
+  {
+    "id": "08-15",
+    "title": "再現性のある比較実験",
+    "kind": "heuristic",
+    "assumptions": "複数方式の比較、同じ課題・予算・条件",
+    "formula_or_rule": "成功率=合格数/全課題数、失敗・unknownを別報告。",
+    "design_action": "LLM単独/知識/計算支援/実機ループのアブレーション。",
+    "verification_and_limits": "少数事例を一般的成功と呼ばない。入力・版・種・時間・証拠を保存。",
+    "source_ids": [
+      "L11",
+      "L12"
+    ],
+    "tags": [
+      "research",
+      "validation"
+    ],
+    "chapter": "08_material_and_evaluation.md"
+  }
+]

@@ -1,0 +1,1 @@
+{"subject":"two edge terminals test","paper":{"shape":"square","sheets":1,"cuts":false,"glue":false},"nodes":[{"id":"a","kind":"flap","priority":"essential","width":0.1},{"id":"b","kind":"flap","priority":"essential","width":0.1}],"edges":[{"a":"a","b":"b","length":1}],"surfaces":[]}

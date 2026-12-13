@@ -1,0 +1,232 @@
+{
+  "L01": {
+    "title": "Robert J. Lang, Origami Design Secrets, 2nd ed.",
+    "url": "https://langorigami.com/publication/origami-design-secrets-2nd-edition/",
+    "review_scope": "著者の書籍紹介・対象分野のみ確認。本文未確認。"
+  },
+  "L02": {
+    "title": "Robert J. Lang, TreeMaker",
+    "url": "https://langorigami.com/article/treemaker",
+    "review_scope": "著者によるソフトウェアと設計法の紹介。"
+  },
+  "L03": {
+    "title": "Demaine & O’Rourke, Geometric Folding Algorithms: The Tree Method",
+    "url": "https://www.cambridge.org/core/books/abs/geometric-folding-algorithms/tree-method/D707B38D6059199B14D27EC3A48E2621",
+    "review_scope": "出版社の章概要。"
+  },
+  "L04": {
+    "title": "Bowers & Streinu, Lang’s Universal Molecule Algorithm",
+    "url": "https://scholarworks.smith.edu/csc_facpubs/305/",
+    "review_scope": "機関リポジトリの論文概要。"
+  },
+  "L05": {
+    "title": "MIT 6.5310 (2025), Lecture 3: efficient origami design",
+    "url": "https://courses.csail.mit.edu/6.5310/spring25/lectures/L03.html",
+    "review_scope": "大学の講義案内。"
+  },
+  "L06": {
+    "title": "Circle Packing for Origami Design Is Hard",
+    "url": "https://dspace.mit.edu/entities/publication/f92631e7-6102-4a52-9e7a-2b7280b7f241",
+    "review_scope": "機関リポジトリの論文概要。"
+  },
+  "L07": {
+    "title": "MIT 6.5310 (2025), Lecture 2: local flat folding",
+    "url": "https://courses.csail.mit.edu/6.5310/spring25/lectures/L02.html",
+    "review_scope": "大学の講義案内。"
+  },
+  "L08": {
+    "title": "Thomas C. Hull, The Combinatorics of Flat Folds: a Survey",
+    "url": "https://arxiv.org/abs/1307.1065",
+    "review_scope": "著者・要旨。本文全読了ではない。"
+  },
+  "L09": {
+    "title": "Thomas C. Hull, Origametry: Flat Vertex Folds",
+    "url": "https://www.cambridge.org/core/books/abs/origametry/flat-vertex-folds-local-properties/76BAEA07BBF275F77CE7415B90BE8B6C",
+    "review_scope": "出版社の章概要。"
+  },
+  "L10": {
+    "title": "MIT OCW 6.849, Lecture 3: Single-Vertex Crease Patterns",
+    "url": "https://ocw.mit.edu/courses/6-849-geometric-folding-algorithms-linkages-origami-polyhedra-fall-2012/resources/lecture-3-single-vertex-crease-patterns/",
+    "review_scope": "講義案内。"
+  },
+  "L11": {
+    "title": "Efficient Enumeration of Flat-Foldable Single Vertex Crease Patterns",
+    "url": "https://www.jstage.jst.go.jp/article/transinf/E102.D/3/E102.D_2018FCP0004/_article",
+    "review_scope": "J-STAGE論文概要。"
+  },
+  "L12": {
+    "title": "Akitaya, Demaine & Ku, Computing Flat-Folded States",
+    "url": "https://erikdemaine.org/papers/FlatFolder_OSME2024/",
+    "review_scope": "著者の論文概要。"
+  },
+  "L13": {
+    "title": "三谷純 ORIPA",
+    "url": "https://www.mitani.cs.tsukuba.ac.jp/en/oripa/index.html",
+    "review_scope": "開発者のソフトウェア案内。"
+  },
+  "L14": {
+    "title": "三谷純 Software",
+    "url": "https://www.mitani.cs.tsukuba.ac.jp/en/software.html",
+    "review_scope": "開発者による機能紹介。"
+  },
+  "L15": {
+    "title": "Box Pleating Studio",
+    "url": "https://bp-studio.github.io/",
+    "review_scope": "公式プロジェクト紹介。"
+  },
+  "L16": {
+    "title": "Robert J. Lang, ReferenceFinder",
+    "url": "https://langorigami.com/article/referencefinder/",
+    "review_scope": "著者による基準点探索の紹介。"
+  },
+  "L17": {
+    "title": "Oxford Mathematical Institute, Online Maths Club S11E0",
+    "url": "https://www.maths.ox.ac.uk/outreach/oxford-online-maths-club/season-11-episode-0",
+    "review_scope": "大学の折り紙公理・Beloch紹介。"
+  },
+  "L18": {
+    "title": "The Axioms of Origami",
+    "url": "https://link.springer.com/chapter/10.1007/978-3-031-13566-8_10",
+    "review_scope": "出版社の章概要。"
+  },
+  "J01": {
+    "title": "『折り紙の事典』（朝倉書店）",
+    "url": "https://www.asakura.co.jp/detail.php?book_code=68027",
+    "review_scope": "出版社の目次・紹介。書籍本文未確認。"
+  },
+  "J02": {
+    "title": "川畑文昭『創作折り紙 発想と技法』",
+    "url": "https://www.seibundo-shinkosha.net/book/craft/72109/",
+    "review_scope": "出版社の紹介。書籍本文未確認。"
+  },
+  "J03": {
+    "title": "川畑文昭『創作折り紙 ひらめきを形にする方法』",
+    "url": "https://www.seibundo-shinkosha.net/book/hobby/84601/",
+    "review_scope": "出版社の紹介。書籍本文未確認。"
+  },
+  "J04": {
+    "title": "川畑文昭『創作折り紙 技法を究める』",
+    "url": "https://www.seibundo-shinkosha.net/book/hobby/90207/",
+    "review_scope": "出版社の紹介。書籍本文未確認。"
+  },
+  "J05": {
+    "title": "日本折紙学会 会員特別配布資料",
+    "url": "https://origami.jp/archives/Articles/index.html",
+    "review_scope": "公開一覧のみ。会員限定本文・折図は未取得。"
+  },
+  "J06": {
+    "title": "fold/unfold 折り紙創作法に関する情報が掲載されている書籍等",
+    "url": "https://origamiplans.hatenablog.jp/entry/20170327/1490625598",
+    "review_scope": "二次的な文献案内。数学的証明の出典にはしない。"
+  },
+  "T01": {
+    "title": "Tomohiro Tachi, Origamizing Polyhedral Surfaces",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/20075489/",
+    "review_scope": "論文要旨。"
+  },
+  "T02": {
+    "title": "Demaine & Tachi, Origamizer: A Practical Algorithm for Folding Any Polyhedron",
+    "url": "https://erikdemaine.org/papers/Origamizer_SoCG2017/",
+    "review_scope": "著者の論文案内。"
+  },
+  "T03": {
+    "title": "Origamizer 公式",
+    "url": "https://origami.c.u-tokyo.ac.jp/origamizer.html",
+    "review_scope": "開発者のソフトウェア案内。"
+  },
+  "T04": {
+    "title": "Demaine, Demaine & Mitchell, Folding Flat Silhouettes and Wrapping Polyhedral Packages",
+    "url": "https://erikdemaine.org/papers/CGTA2000/",
+    "review_scope": "著者の論文概要。"
+  },
+  "T05": {
+    "title": "Akitaya et al., Rigid Foldability is NP-hard",
+    "url": "https://erikdemaine.org/papers/RigidOrigamiHard_JoCG/",
+    "review_scope": "著者の論文概要。"
+  },
+  "T06": {
+    "title": "Ghassaei, Demaine & Gershenfeld, Fast Interactive Origami Simulation using GPU Computation",
+    "url": "https://erikdemaine.org/papers/OrigamiSimulator_Origami7/",
+    "review_scope": "著者の論文案内。"
+  },
+  "T07": {
+    "title": "Origami Simulator",
+    "url": "https://origamisimulator.org/",
+    "review_scope": "公式シミュレータ紹介。"
+  },
+  "T08": {
+    "title": "Tachi, Research Projects",
+    "url": "https://origami.c.u-tokyo.ac.jp/~tachi/cg/",
+    "review_scope": "研究者の研究紹介。"
+  },
+  "T09": {
+    "title": "Rigidly foldable origami gadgets and tessellations",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4593671/",
+    "review_scope": "論文の概要・検索抜粋。"
+  },
+  "T10": {
+    "title": "Schenk & Guest, Geometry of Miura-folded metamaterials",
+    "url": "https://doi.org/10.1073/pnas.1217998110",
+    "review_scope": "論文の概要。"
+  },
+  "T11": {
+    "title": "Algorithmic design of origami mechanisms and tessellations",
+    "url": "https://www.nature.com/articles/s43246-022-00227-5",
+    "review_scope": "論文の概要・検索抜粋。"
+  },
+  "T12": {
+    "title": "Mitani & Yamamoto, Design Techniques for Origami Tessellations",
+    "url": "https://www.routledge.com/Design-Techniques-for-Origami-Tessellations/Mitani-Yamamoto/p/book/9781032453842",
+    "review_scope": "出版社の目次・紹介。本文未確認。"
+  },
+  "T13": {
+    "title": "OrigamiUSA, The Basic Twists of Origami Tessellations",
+    "url": "https://www.origamiusa.org/thefold/article/basic-twists-origami-tessellations-and-new-video-series",
+    "review_scope": "実践解説の公開概要。"
+  },
+  "T14": {
+    "title": "Method for solving origami tessellation hole problem using triangle twist folding",
+    "url": "https://academic.oup.com/jcde/article/9/1/144/6519878",
+    "review_scope": "論文概要。"
+  },
+  "T15": {
+    "title": "Demaine et al., A review on curved creases in art, design and mathematics",
+    "url": "https://erikdemaine.org/papers/CurvedCrease_Symmetry/",
+    "review_scope": "著者の論文概要。"
+  },
+  "T16": {
+    "title": "Demaine et al., (Non)existence of Pleated Folds",
+    "url": "https://erikdemaine.org/papers/Hypar_GC/",
+    "review_scope": "著者の論文概要。"
+  },
+  "T17": {
+    "title": "Demaine et al., Characterization of Curved Creases and Rulings",
+    "url": "https://erikdemaine.org/papers/HuffmanLens_Origami6/",
+    "review_scope": "著者の論文概要。"
+  },
+  "T18": {
+    "title": "Demaine et al., Folding a Paper Strip to Minimize Thickness",
+    "url": "https://erikdemaine.org/papers/Thickness_JDA/",
+    "review_scope": "著者の論文概要。"
+  },
+  "T19": {
+    "title": "British Origami Society, Wet Folding",
+    "url": "https://www.britishorigami.org/cp-resource/wet-folding/",
+    "review_scope": "折紙団体の実践解説。"
+  },
+  "T20": {
+    "title": "Demaine, Fold-and-Cut Problem",
+    "url": "https://erikdemaine.org/foldcut/",
+    "review_scope": "研究者による定理紹介。切断禁止の題材には適用不可。"
+  },
+  "T21": {
+    "title": "MIT 6.5310 (2025), Lecture 1: flat folding",
+    "url": "https://courses.csail.mit.edu/6.5310/spring25/lectures/L01.html",
+    "review_scope": "講義案内。"
+  },
+  "T22": {
+    "title": "MIT 6.5310 (2025), Lecture 8: curved creases",
+    "url": "https://courses.csail.mit.edu/6.5310/spring25/lectures/L08.html",
+    "review_scope": "講義案内。"
+  }
+}

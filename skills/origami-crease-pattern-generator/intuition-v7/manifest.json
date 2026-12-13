@@ -1,0 +1,51 @@
+{
+  "base_rules": 100,
+  "context_templates": 120,
+  "synthetic_cases": 1178,
+  "case_body_characters_excluding_whitespace": 675028,
+  "case_body_characters_including_whitespace": 679740,
+  "observed_video_records": 0,
+  "count_method": "Python len on each Japanese case body after removing whitespace; excludes headings, core rules, source register, metadata, JSON duplicate and scripts. Includes repeated template language and reused base-rule/context fragments.",
+  "categories": {
+    "contact": {
+      "cases": 120,
+      "characters": 70680
+    },
+    "fold": {
+      "cases": 120,
+      "characters": 71324
+    },
+    "material": {
+      "cases": 120,
+      "characters": 68526
+    },
+    "collapse": {
+      "cases": 120,
+      "characters": 69834
+    },
+    "cp": {
+      "cases": 120,
+      "characters": 69102
+    },
+    "allocation": {
+      "cases": 120,
+      "characters": 68606
+    },
+    "shape": {
+      "cases": 120,
+      "characters": 67600
+    },
+    "subject": {
+      "cases": 98,
+      "characters": 54480
+    },
+    "search": {
+      "cases": 120,
+      "characters": 67548
+    },
+    "verify": {
+      "cases": 120,
+      "characters": 67328
+    }
+  }
+}

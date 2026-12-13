@@ -1,0 +1,124 @@
+{
+  "mode": "mcp_direct",
+  "isolated_document": false,
+  "initial_status": {
+    "path": "",
+    "sha256": ""
+  },
+  "specification": {
+    "path": "",
+    "sha256": ""
+  },
+  "required": [
+    "topology",
+    "allocation",
+    "construction",
+    "local",
+    "global",
+    "dimensions",
+    "surfaces",
+    "visibility",
+    "fidelity"
+  ],
+  "rounds": [
+    {
+      "id": "r001",
+      "before_cp": {
+        "path": "",
+        "sha256": ""
+      },
+      "after_cp": {
+        "path": "",
+        "sha256": ""
+      },
+      "hypothesis": "",
+      "responds_to": null,
+      "revision_reason": "",
+      "events": [
+        {
+          "tool": "get_crease_pattern",
+          "ok": false,
+          "response": {
+            "path": "",
+            "sha256": ""
+          }
+        },
+        {
+          "tool": "export_file",
+          "ok": false,
+          "response": {
+            "path": "",
+            "sha256": ""
+          }
+        },
+        {
+          "tool": "add_line",
+          "ok": false,
+          "response": {
+            "path": "",
+            "sha256": ""
+          }
+        },
+        {
+          "tool": "get_crease_pattern",
+          "ok": false,
+          "response": {
+            "path": "",
+            "sha256": ""
+          }
+        },
+        {
+          "tool": "export_file",
+          "ok": false,
+          "response": {
+            "path": "",
+            "sha256": ""
+          }
+        },
+        {
+          "tool": "calculate_fold",
+          "ok": false,
+          "response": {
+            "path": "",
+            "sha256": ""
+          }
+        },
+        {
+          "tool": "get_folded_figure",
+          "ok": false,
+          "response": {
+            "path": "",
+            "sha256": ""
+          }
+        },
+        {
+          "tool": "get_folded_model",
+          "ok": false,
+          "response": {
+            "path": "",
+            "sha256": ""
+          }
+        }
+      ],
+      "validation": {
+        "path": "",
+        "sha256": ""
+      },
+      "folded_image": {
+        "path": "",
+        "sha256": ""
+      },
+      "folded_model": {
+        "path": "",
+        "sha256": ""
+      },
+      "folded_evidence_cp_sha256": "",
+      "image_observation": "",
+      "gate_report": {
+        "path": "",
+        "sha256": ""
+      }
+    }
+  ],
+  "final_candidate": null
+}

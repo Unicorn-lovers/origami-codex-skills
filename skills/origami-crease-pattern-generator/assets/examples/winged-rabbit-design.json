@@ -1,0 +1,168 @@
+{
+  "subject": "winged rabbit (illustrative design specification, not a completed model)",
+  "paper": {
+    "shape": "square",
+    "sheets": 1,
+    "cuts": false,
+    "glue": false
+  },
+  "nodes": [
+    {
+      "id": "head",
+      "kind": "junction"
+    },
+    {
+      "id": "shoulders",
+      "kind": "junction"
+    },
+    {
+      "id": "hips",
+      "kind": "junction"
+    },
+    {
+      "id": "left-ear",
+      "kind": "flap",
+      "width": 0.3,
+      "priority": "essential"
+    },
+    {
+      "id": "right-ear",
+      "kind": "flap",
+      "width": 0.3,
+      "priority": "essential"
+    },
+    {
+      "id": "muzzle",
+      "kind": "flap",
+      "width": 0.35,
+      "priority": "supporting"
+    },
+    {
+      "id": "left-wing",
+      "kind": "flap",
+      "width": 1.0,
+      "priority": "essential"
+    },
+    {
+      "id": "right-wing",
+      "kind": "flap",
+      "width": 1.0,
+      "priority": "essential"
+    },
+    {
+      "id": "left-front-leg",
+      "kind": "flap",
+      "width": 0.24,
+      "priority": "essential"
+    },
+    {
+      "id": "right-front-leg",
+      "kind": "flap",
+      "width": 0.24,
+      "priority": "essential"
+    },
+    {
+      "id": "left-hind-leg",
+      "kind": "flap",
+      "width": 0.55,
+      "priority": "essential"
+    },
+    {
+      "id": "right-hind-leg",
+      "kind": "flap",
+      "width": 0.55,
+      "priority": "essential"
+    },
+    {
+      "id": "tail",
+      "kind": "flap",
+      "width": 0.4,
+      "priority": "essential"
+    }
+  ],
+  "edges": [
+    {
+      "a": "head",
+      "b": "shoulders",
+      "length": 0.65
+    },
+    {
+      "a": "shoulders",
+      "b": "hips",
+      "length": 1.4
+    },
+    {
+      "a": "left-ear",
+      "b": "head",
+      "length": 1.5
+    },
+    {
+      "a": "right-ear",
+      "b": "head",
+      "length": 1.5
+    },
+    {
+      "a": "muzzle",
+      "b": "head",
+      "length": 0.3
+    },
+    {
+      "a": "left-wing",
+      "b": "shoulders",
+      "length": 2.2
+    },
+    {
+      "a": "right-wing",
+      "b": "shoulders",
+      "length": 2.2
+    },
+    {
+      "a": "left-front-leg",
+      "b": "shoulders",
+      "length": 0.7
+    },
+    {
+      "a": "right-front-leg",
+      "b": "shoulders",
+      "length": 0.7
+    },
+    {
+      "a": "left-hind-leg",
+      "b": "hips",
+      "length": 0.9
+    },
+    {
+      "a": "right-hind-leg",
+      "b": "hips",
+      "length": 0.9
+    },
+    {
+      "a": "tail",
+      "b": "hips",
+      "length": 0.4
+    }
+  ],
+  "surfaces": [
+    {
+      "id": "torso",
+      "root": "hips",
+      "min_area": 0.9
+    },
+    {
+      "id": "face",
+      "root": "head",
+      "min_area": 0.35
+    },
+    {
+      "id": "left-wing-surface",
+      "root": "shoulders",
+      "min_area": 0.7
+    },
+    {
+      "id": "right-wing-surface",
+      "root": "shoulders",
+      "min_area": 0.7
+    }
+  ],
+  "notes": "Illustrative relative ratios chosen for testing; width, area, symmetry and physical feasibility must be separately designed. Tail may be a shaping detail in another topology."
+}

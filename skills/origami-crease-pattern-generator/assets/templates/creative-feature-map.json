@@ -1,0 +1,6 @@
+{
+  "cp_sha256": "REPLACE_WITH_SHA256",
+  "target_scale": 1,
+  "essential_ids": ["left-ear"],
+  "features": [{"id": "left-ear", "priority": "essential", "tip": [0,0], "root": [0,0], "target_length": 1, "relative_tolerance": 0.1, "outline_required": true, "width_required": true, "root_width_points": [[0,0],[0,0]], "min_width": 1}]
+}

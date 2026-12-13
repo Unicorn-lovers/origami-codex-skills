@@ -1,0 +1,10 @@
+{
+  "subject": "",
+  "stage": "",
+  "candidate_id": "",
+  "selected_knowledge": [
+    {"id": "", "assumptions_checked": "", "application": "", "calculation_or_tool": "", "evidence_path": "", "status": "unknown"}
+  ],
+  "rejected_knowledge": [],
+  "unresolved_questions": []
+}
