@@ -50,7 +50,7 @@ python3 scripts/compare_faces.py "$study/profile.json" \
 
 ## 次の試作につなげる
 
-最初の3案では、`ear_root` は耳の折り線が長辺を通る位置、`ear_slope` はその傾き、`muzzle_depth` は鼻先から折り上げる量を決める。実際に1案目で `ear_root` だけを0.55から0.65に動かすと、再計算した耳の間隔は顔の高さの0.252から0.586に広がり、目標を満たした。
+最初の3案では、`ear_root` は耳の折り線が長辺を通る位置、`ear_slope` はその傾き、`muzzle_depth` は鼻先から折り上げる量を決める。1案目で `ear_slope` を0.25に保ち、`ear_root` だけを0.55から0.65に動かす仮定では、平面反射で求めた耳の間隔は顔の高さの0.252から0.586に広がる。保存済みの2案目は `ear_slope` も0.48に変えており、間隔は0.677。二つの案の差を根元だけの効果とは見なさない。
 
 採用案は耳の折り線の傾き `ear_slope` と、三角形の高さに対する額の折り位置 `brow_height` の2か所を調整できる。例えば耳を広げたいときは、[採用案のプラン](../assets/examples/fox-face/validated/ruff/plan.json)を `work/next-plan.json` にコピーし、`ear_slope` だけを1.29から1.35に変えて比較する。
 

@@ -1,0 +1,27 @@
+{
+  "source": "two-ear-result/candidate.fold",
+  "points": {
+    "body": [500, 500],
+    "tip": {"vertex": 0},
+    "cheek": [90, 90],
+    "near": [5, 135],
+    "far": [135, 5]
+  },
+  "held": ["body"],
+  "folds": [
+    {"id": "root", "axis": {"edge": 14}, "moving": ["tip", "cheek", "near", "far"]},
+    {"id": "return", "axis": {"edge": 15}, "carried_by": ["root"], "moving": ["tip", "near", "far"]}
+  ],
+  "measurements": [
+    {"id": "reach", "kind": "dx", "points": ["body", "tip"], "target": -381.2, "tolerance": 0.4},
+    {"id": "height", "kind": "dy", "points": ["body", "tip"]},
+    {"id": "gap", "kind": "distance", "points": ["cheek", "tip"]}
+  ],
+  "max_drift": {"cheek": 0.5},
+  "alternatives": [
+    {"id": "root_out", "fold": "root", "kind": "shift", "amount": 4, "uncertainty": 0.2},
+    {"id": "tip_in", "fold": "return", "kind": "shift", "amount": -5, "uncertainty": 0.2},
+    {"id": "pivot", "fold": "return", "kind": "turn_deg", "amount": -0.95, "uncertainty": 0.05},
+    {"id": "reverse", "fold": "return", "kind": "shift", "amount": 5}
+  ]
+}

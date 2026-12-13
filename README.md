@@ -1,10 +1,39 @@
-# Origami Codex Skill
+# 創作折り紙の設計と試作
 
-折り紙の展開図を設計・検証するためのCodexスキルです。
+[origami-crease-pattern-generator](skills/origami-crease-pattern-generator/SKILL.md) は、題材を選ぶところから、折り途中の診断、紙面配分、展開図の編集、折り上がりの検証までを扱う Codex Skill です。紙の状態だけを相談することもできます。
 
-## Skills
+## 紙から次の一手を考える
 
-### `origami-crease-pattern-generator`
+例えば「翼の付け根のひだを引くと胸の白帯が細くなる。余った紙を翼に回していい？」と聞いてください。ひだが胸を覆うのに使われている可能性と、胴を丸くするために必要な可能性を分け、どの点を支え、何が動いたら止めるかを提案します。写真から見えない層や指先の抵抗は未確認のまま扱います。
+
+[判断の引き方](skills/origami-crease-pattern-generator/references/intuition-integration.md) に、[指と紙の動き](skills/origami-crease-pattern-generator/references/intuition-hand.md) 30件、見え方の違和感12件、偶然の形の転用と取捨選択12件を収録しました。これら54件は仮説です。[10名の作家の判断例18件](skills/origami-crease-pattern-generator/references/intuition-human.md) では、本人の記述と、そこから考えた未実施の試験を分けています。旧版の数学知識・診断・合成ケースも引き続き使えます。
+
+|場面|使い方|
+|---|---|
+|姿勢と題材らしさを両立したい|[カマキリの作例](skills/origami-crease-pattern-generator/references/intuition-choices.md) は、前脚を別々に出すか、片側の輪郭にまとめて触角や視線に紙を回すかを比較します。|
+|隠れた紙を使いたい|[キツネの作例](skills/origami-crease-pattern-generator/references/intuition-reserve.md) では、今の層順と展開図を照合し、一つの折り返しを開いたと仮定して輪郭の増減を測ります。|
+|先端を少し動かしても、頬の位置は残したい|[折り位置と角度の比較](skills/origami-crease-pattern-generator/references/intuition-motion.md) では、主役の点と離れた点を同時に追い、どこを見れば二案を区別できるか予測します。|
+|失敗した試作を次に生かしたい|[試行の記録と検索](skills/origami-crease-pattern-generator/references/intuition-memory.md) で事前予測を保存し、証拠と結果を後から結びます。材料・折り段階・構造の違う経験や反例も参照できます。|
+
+![キツネの耳を固定して隠れた三角を開いたときの輪郭の予測](skills/origami-crease-pattern-generator/assets/examples/intuition-reserve.svg)
+
+この例では、耳先の位置を保っても、両耳を結ぶ線上の背景が中央で二つに分かれます。冠のような突起を試すか、耳の間の空白を守るかで、採る操作が変わります。図は保存されたモデルからの投影です。開く経路や実紙での再現性は別に調べます。
+
+### コマンドで試す
+
+リポジトリ直下から次のように実行します。最後の計算には Shapely が必要です。作例の再生で元の展開図や Oriedita の作業画面は変わりません。
+
+```bash
+cd skills/origami-crease-pattern-generator
+python3 scripts/creative_intuition.py '胸 翼 余り ひだ' --limit 2
+python3 scripts/creative_intuition.py '耳 厚い 前足' --only reports --limit 2
+python3 scripts/intuition_choices.py assets/examples/intuition-choices.json --brief
+python3 scripts/intuition_motion.py assets/examples/intuition-motion.json --brief
+python3 scripts/intuition_reserve.py assets/examples/fox-face/validated/ruff \
+  --back --protect nose --gap left_ear right_ear
+```
+
+## 展開図の設計と検証
 
 題材の特徴とフラップ構成を計画し、Oriedita互換の `.cp` を生成・編集して、必要な深さまで検証します。
 
@@ -12,7 +41,7 @@
 
 基本形のカドが足りないときや、閉じると内側に埋もれるときの[展開図の修正方法](skills/origami-crease-pattern-generator/references/design-revisions.md)を収録しています。[繰り返し構造の設計](skills/origami-crease-pattern-generator/references/repeating-structures.md)では、ひねり模様の接続、器の断面から求める蛇腹の寸法、ユニットの差し込みと配色を扱います。
 
-「羽の生えた猫」などの指定では、まず[手元の展開図ライブラリ](skills/origami-crease-pattern-generator/references/pattern-library.md)から猫の原図を検索します。編集できるCP・FOLDと書籍の該当ページを引き、元の折り上がりを確認してから両翼を加えた候補をOrieditaで検証します。元図のファイルは各自の端末で登録できます。
+「羽の生えた猫」を既存の原図から作りたい場合は、[手元の展開図ライブラリ](skills/origami-crease-pattern-generator/references/pattern-library.md)から猫の原図を検索します。編集できるCP・FOLDと書籍の該当ページを引き、元の折り上がりを確認してから両翼を加えた候補をOrieditaで検証します。元図のファイルは各自の端末で登録できます。
 
 条件に合う元図がないときは、鶴・カエル・魚・正方・風船・座布団・凧・風車の8基本形を比較し、頭や脚、尾に使う紙の位置と重なりを調べます。候補を選ぶと、角を開く、向きを変える、二つの先端に分けるといった操作を展開図に反映し、Orieditaで折り上がりを検証できます。
 
@@ -42,7 +71,7 @@ Codexを再起動すると、`$origami-crease-pattern-generator` として利用
 
 ## Requirements
 
-- Python 3
+- Python 3.10 以上。創作設計や層図の計算にはスキルのルートで `python3 -m pip install -r requirements-creative.txt` を実行。画像入力には Pillow も必要です。
 - Node.js
 - Orieditaのビルド済みJAR、または利用可能なOriedita MCP
 - Productionモードの追加検証を使う場合は、各リファレンスに記載された外部検証器

@@ -63,6 +63,8 @@ def main() -> int:
     parser.add_argument("spec", type=Path, help="JSON construction specification")
     parser.add_argument("output", type=Path, help="output .cp path")
     parser.add_argument("--force", action="store_true", help="replace an existing output file")
+    parser.add_argument("--other-paper", action="store_true",
+                        help="use the specified material instead of the optional local square-paper profile")
     args = parser.parse_args()
 
     if args.output.suffix.lower() != ".cp":
@@ -123,12 +125,24 @@ def main() -> int:
                 raise ValueError(f"segment {index} duplicates an earlier segment")
             seen.add(key)
 
-        args.output.parent.mkdir(parents=True, exist_ok=True)
         rows = [
             " ".join([str(code), *(format_number(value) for value in (*a, *b))])
             for code, a, b in segments
         ]
-        args.output.write_text("\n".join(rows) + "\n", encoding="utf-8")
+        source = "\n".join(rows) + "\n"
+        # Some installations ship a separate single-square material profile.
+        # Check the serialized candidate before replacing any previous result.
+        if not args.other_paper and Path(__file__).with_name("check_square_paper.py").is_file():
+            from check_square_paper import inspect_cp
+            if paper is not None and (
+                paper.get("shape", "square") != "square"
+                or paper.get("sheet_count", 1) != 1 or paper.get("sheets", 1) != 1
+                or paper.get("cuts") or paper.get("glue")
+            ):
+                raise ValueError("local profile expects one uncut, unglued square")
+            inspect_cp(source)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(source, encoding="utf-8")
         counts = {code: sum(1 for item in segments if item[0] == code) for code in (1, 2, 3)}
         print(json.dumps({"output": str(args.output.resolve()), "segments": len(segments), "edge": counts[1], "mountain": counts[2], "valley": counts[3]}, ensure_ascii=False))
         return 0

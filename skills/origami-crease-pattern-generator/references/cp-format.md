@@ -45,3 +45,7 @@ The builder rejects malformed coordinates, non-positive paper dimensions, zero-l
 - Make intended intersections coincide numerically. Avoid nearly overlapping points and tiny accidental segments.
 - Keep mountain/valley assignments as design data. Swapping assignments can change layer ordering even when the undirected line arrangement is unchanged.
 - If importing geometry from an image, treat traced coordinates as a draft until reconstructed and validated.
+
+## Optional local material profile
+
+Some installations have an additional `scripts/check_square_paper.py` for validation of one uncut square. If installed, `build_cp.py` checks the serialized candidate before writing and `validate_cp.mjs` checks the input before starting the bridge. For a request that specifies a different sheet, pass `--other-paper` to both commands and check the actual boundary against that request. This option skips only the local profile. It does not create a different paper shape, multiple sheets or cuts. Without the extra profile the ordinary rectangular and explicit boundary paths are unchanged.

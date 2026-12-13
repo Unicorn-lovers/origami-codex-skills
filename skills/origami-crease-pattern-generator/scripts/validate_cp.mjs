@@ -5,11 +5,12 @@ import { spawn, spawnSync } from "node:child_process";
 import { closeSync, existsSync, openSync, readdirSync, readFileSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, stat, unlink, writeFile } from "node:fs/promises";
 import os from "node:os";
+import { fileURLToPath } from "node:url";
 import path from "node:path";
 
 function usage(message) {
   if (message) console.error(`error: ${message}`);
-  console.error("usage: validate_cp.mjs INPUT.cp [--out-dir DIR] [--jar ORIEDITA.jar] [--java COMMAND] [--isolated] [--force]");
+  console.error("usage: validate_cp.mjs INPUT.cp [--out-dir DIR] [--jar ORIEDITA.jar] [--java COMMAND] [--isolated] [--other-paper] [--force]");
   process.exit(2);
 }
 
@@ -18,6 +19,7 @@ function parseArgs(argv) {
   for (let index = 0; index < argv.length; index += 1) {
     const item = argv[index];
     if (item === "--force") options.force = true;
+    else if (item === "--other-paper") options.otherPaper = true;
     else if (item === "--isolated") options.isolated = true;
     else if (["--out-dir", "--jar", "--java"].includes(item)) {
       const value = argv[index + 1];
@@ -188,6 +190,23 @@ const options = parseArgs(process.argv.slice(2));
 const input = path.resolve(options.input);
 if (path.extname(input).toLowerCase() !== ".cp") usage("input must end in .cp");
 if (!existsSync(input)) usage(`input does not exist: ${input}`);
+const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
+let syntax, inputHash;
+try {
+  const source = await readFile(input);
+  inputHash = digest(source);
+  syntax = inspectCp(source.toString("utf8"));
+  const profile = fileURLToPath(new URL("./check_square_paper.py", import.meta.url));
+  if (!options.otherPaper && existsSync(profile)) {
+    const checked = spawnSync("python3", [profile, "-"], { input: source, encoding: "utf8" });
+    if (checked.error) throw checked.error;
+    if (checked.status !== 0) usage(checked.stderr.trim() || "local square-paper check failed");
+    syntax.paperBoundary = JSON.parse(checked.stdout).paperBoundary;
+  }
+} catch (error) {
+  usage(error instanceof Error ? error.message : String(error));
+}
+
 const jarFile = findJar(options.jar);
 if (!jarFile) usage("Oriedita JAR not found; set ORIEDITA_JAR or pass --jar");
 
@@ -208,16 +227,6 @@ if (!options.force) {
   }
 }
 await mkdir(outDir, { recursive: true });
-
-const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
-let syntax, inputHash;
-try {
-  const source = await readFile(input);
-  inputHash = digest(source);
-  syntax = inspectCp(source.toString("utf8"));
-} catch (error) {
-  usage(error instanceof Error ? error.message : String(error));
-}
 
 const userSuffix = typeof process.getuid === "function" ? process.getuid() : "user";
 const runtimeDirectory = options.isolated

@@ -1,0 +1,49 @@
+{
+  "subject": "前脚を畳んで待ち構えるカマキリ。頭を右にした真横のシルエット",
+  "budgets": {"front": 8, "tips": 3},
+  "cues": {
+    "axis": "細長く立ち上がる前胸の上端に頭がつながる",
+    "triangle": "頭の外形に三つの角がある",
+    "gaze": "頭の先が斜め下の獲物の位置を向く",
+    "hook": "前脚の先が鋭く折れ返る",
+    "held": "折れ返った先が頭より後ろに収まる",
+    "window": "前脚の内側と胸の間に背景色の三角が残る",
+    "pair": "手前と奥のカマの先がずれて二つとも輪郭に出る",
+    "feelers": "頭の上に二本の細い触角が出る",
+    "teeth": "カマのふちに細かい凹凸がある"
+  },
+  "protect": ["axis"],
+  "prefer": ["window", "gaze", "pair", "feelers"],
+  "contrasts": {
+    "grasshopper": [["hook", "triangle"], ["hook", "window"]],
+    "strike": [["held", "window"], ["held", "gaze"]]
+  },
+  "options": {
+    "ridge": {
+      "plan": "胸の帯の上端を折り返し、小さな頭を一体で示す。",
+      "gives": ["axis"], "uses": {"front": 2, "tips": 0}, "complexity": 1,
+      "conflicts": ["tilt"]
+    },
+    "tilt": {
+      "plan": "胸の帯の先に頭専用のカドを取り、三角の下端を獲物へ向ける。",
+      "gives": ["axis", "triangle", "gaze"], "uses": {"front": 3, "tips": 1}, "complexity": 3
+    },
+    "merge": {
+      "plan": "真横で左右の前脚を一つの輪郭に重ね、根元を胸から離して先だけ戻す。",
+      "gives": ["hook", "held", "window"], "uses": {"front": 3, "tips": 1}, "complexity": 2,
+      "conflicts": ["split"]
+    },
+    "split": {
+      "plan": "前脚を別々のカドに分けて奥の先を少し下げる。胸との隙間には奥の脚が重なる。",
+      "gives": ["hook", "held", "pair"], "uses": {"front": 5, "tips": 2}, "complexity": 4
+    },
+    "threads": {
+      "plan": "頭に隣接する紙端を二本の細い触角に分ける。",
+      "gives": ["feelers"], "uses": {"front": 2, "tips": 2}, "complexity": 2
+    },
+    "serrate": {
+      "plan": "カマの輪郭に細かい段折りを足す。",
+      "gives": ["teeth"], "uses": {"front": 1, "tips": 0}, "complexity": 2
+    }
+  }
+}

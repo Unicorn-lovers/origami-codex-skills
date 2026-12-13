@@ -1,5 +1,5 @@
 interface:
-  display_name: "折り紙展開図設計・検証"
-  short_description: "単一CPから複数候補・折順・紙厚まで段階的に設計検証します"
+  display_name: "創作折り紙の設計と試作"
+  short_description: "折りかけの紙から次の一手を考え、展開図と折り上がりを検証します"
   brand_color: "#E63946"
-  default_prompt: "Use $origami-crease-pattern-generator to design an editable origami crease pattern and apply only the validation depth this task needs."
+  default_prompt: "$origami-crease-pattern-generator で、創作中の形の違和感を診断し、紙の配分と折り線の変更が他の部位に及ぼす影響を予測してください。"
