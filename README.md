@@ -2,6 +2,26 @@
 
 [origami-crease-pattern-generator](skills/origami-crease-pattern-generator/SKILL.md) は、題材を選ぶところから、折り途中の診断、紙面配分、展開図の編集、折り上がりの検証までを扱う Codex Skill です。紙の状態だけを相談することもできます。
 
+## v13　展開図を読み、人の判断と新しい設計を比べる
+
+[八案の比較画面](skills/origami-crease-pattern-generator/assets/field/study.html) を保存してブラウザで開くと、クワガタムシの大顎やウミガメの鰭が一枚のどの部分から来たかを追えます。折り姿・積層数・前案との差を切り替え、各案の CP を保存できます。
+
+|試したいこと|入口|
+|---|---|
+|複雑な展開図のどこが一組で働くか|[筋、面、帯、扇と紙端の対応](skills/origami-crease-pattern-generator/references/structure.md)|
+|自然さと実物らしさの判断が分かれる理由|[同じ条件で二案を比べる評価票](skills/origami-crease-pattern-generator/references/aesthetic.md)|
+|作家が試作の何を残し、何を諦めたか|[本人の制作記と、部位の関係を使った転用試験](skills/origami-crease-pattern-generator/references/precedent.md)|
+|未知の形を複数の紙端から作る|[配置から山谷と層順を求め、別の構造と比べる](skills/origami-crease-pattern-generator/references/field.md)|
+
+```sh
+cd skills/origami-crease-pattern-generator
+python3 scripts/structure.py assets/field/stag.cp --html work/map.html
+python3 scripts/precedent.py case P07
+python3 scripts/precedent.py check --by family
+```
+
+二題材では一枚の正方形から8か所と6か所の突出を別々に残し、各四案を平坦折りで検証しました。実紙の折順や人の識別率は未確認です。作家8名・12作品の18判断を事後的に照合したところ、題材群を丸ごと除いた条件での単独首位の一致が5件、最頻の変更が6件でした。未知題材への転用では、提案を検証するための問いと反例を併記します。
+
 ## v12　手応えと予測のずれから学ぶ
 
 「4層の耳を入れると指先が滑る。どこで止まるのかを見分けて、隙間を残す表現も考えたい」と相談できます。どの指がどの面を支え、どの紙端が先に動くかを手掛かりに、[競合する原因と小試験](skills/origami-crease-pattern-generator/references/touch-probes.md) を選びます。

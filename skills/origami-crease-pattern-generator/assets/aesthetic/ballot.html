@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>二つのかたち｜見え方の比較</title>
+<style>
+:root{color:#183632;background:#f6f4ee;font:16px/1.6 system-ui,sans-serif;accent-color:#087263}
+*{box-sizing:border-box}body{width:min(860px,92vw);margin:4vh auto}
+header{border-top:4px solid #0e6056;display:flex;justify-content:space-between;align-items:center;padding-top:.7em;color:#0c675b;font-size:.85rem;letter-spacing:.12em}
+h1{font:600 clamp(1.5rem,5vw,2rem)/1.4 Georgia,"YuMincho",serif;margin:.7em 0 .3em}
+h2{font:600 1rem/1.5 system-ui,sans-serif;letter-spacing:.08em;margin:.4em 0}
+p{margin:.2em 0 1em}aside,small{color:#516761;font-size:.85rem}
+section{margin:1.5em 0;border-top:1px solid #b8c7c0;padding-top:.65em}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:clamp(8px,2vw,1rem)}
+figure{position:relative;min-width:0;margin:0;background:white;padding:1rem .5rem .5rem;border:1px solid #e4e3da}
+figcaption{position:absolute;top:.6em;left:.8em;color:#987045;font-size:.85rem}
+svg{display:block;width:100%;height:auto;stroke:#163934;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;fill:none}
+textarea{width:100%;font:inherit;border:1px solid #b5c9c1;padding:.6em;font-size:.95rem;resize:vertical}
+fieldset{border:none;padding:.65rem 0;display:flex;flex-wrap:wrap;gap:.4rem;min-width:0;margin:0}
+legend{padding-top:.45em;font-size:.95rem}fieldset label{cursor:pointer;background:white;border:1px solid #b5c9c1;min-width:4rem;padding:.3em .65em;border-radius:4px;font-size:.9rem}
+label:has(input:checked){color:#fff;background:#0d685c}input{margin:0 .45em 0 0}
+button{margin:1rem 0;background:#095d52;color:white;border:0;border-radius:5px;padding:.8em 1.5em;font:inherit;cursor:pointer}
+button:hover{background:#173e39}[hidden]{display:none!important}
+@media(max-width:470px){fieldset{display:grid;grid-template-columns:1fr 1fr}body{margin-top:2vh}figure{padding:1.5em .25em 0}}
+</style>
+<header><b>二つのかたち</b><span id="step">01 ／ 02</span></header>
+<h1 id="title">何に見えますか</h1>
+<p id="intro">同じ縮尺の図を見比べ、最初に浮かんだものや動きを自由に書いてください。空欄でも進めます。</p>
+<aside id="kind">折り紙の部位を線で示した図です。表面の形、前後の重なりや質感は省いています。</aside>
+<noscript>ローカルで JavaScript を有効にして開いてください。</noscript>
+<form id="form" autocomplete="off">
+<div id="views"></div>
+<aside>名前や個人情報は記入しないでください。回答はこの画面からファイルとして保存できます。自動送信はありません。</aside>
+<button type="button" id="next">印象を確定して次へ</button>
+<button type="submit" id="save" hidden>回答を JSON で保存</button>
+<output id="message"></output>
+</form>
+<script>
+"use strict";
+const data=/*DATA*/null;
+const id=s=>document.getElementById(s);
+const make=(parent,type,txt="")=>{
+  const x=document.createElement(type); x.textContent=txt; parent.append(x); return x;
+};
+const bytes=crypto.getRandomValues(new Uint8Array(16));
+const session=Array.from(bytes,n=>n.toString(16).padStart(2,"0")).join("");
+const ballot={pair_sha256:data.pair_sha256,session,basis:"self_report",rows:[]};
+const tabs=[], first=[];
+function drawing(card,paths,scale,label) {
+  const ns="http://www.w3.org/2000/svg";
+  const svg=document.createElementNS(ns,"svg");
+  svg.setAttribute("viewBox","0 0 440 320");
+  svg.setAttribute("role","img");svg.setAttribute("aria-label",label+"の案");
+  const center=[0,1].map(i=>{
+    const a=paths.flat().map(p=>p[i]); return (Math.min(...a)+Math.max(...a))/2;
+  });
+  for (const path of paths) {
+    const line=document.createElementNS(ns,data.outline?"polygon":"polyline");
+    if(data.outline){
+      id("kind").textContent="外形だけを示した図です。表面の折り筋や質感は省いています。";
+      line.setAttribute("stroke","none");line.setAttribute("fill","#163934");
+    }
+    line.setAttribute("points",path.map(([x,y])=>[220+(x-center[0])*scale,160-(y-center[1])*scale].join(",")).join(" "));
+    svg.append(line);
+  }
+  card.append(svg);
+}
+for (const [i,v] of data.views.entries()) {
+  const section=make(id("views"),"section");
+  make(section,"h2","視点 "+(i+1)+" ／ "+data.views.length);
+  const pair=make(section,"div");pair.className="row";
+  const span=[0,1].map(j=>Math.max(...[v.a,v.b].map(paths=>{
+    const a=paths.flat().map(p=>p[j]);return Math.max(...a)-Math.min(...a);
+  })));
+  const scale=Math.min(390/span[0],280/span[1]);
+  const left=crypto.getRandomValues(new Uint8Array(1))[0]%2?"a":"b";
+  const row={left,answers:{}};
+  ballot.rows.push(row);
+  for (const [side,title,key] of [["left","左",left],["right","右",left==="a"?"b":"a"]]) {
+    const card=make(pair,"figure");make(card,"figcaption",title);drawing(card,v[key],scale,title);
+    const note=make(card,"textarea");note.maxLength=400;note.rows=2;
+    note.placeholder="最初の印象";note.setAttribute("aria-label",title+"の第一印象");
+    first.push(()=>{row["first_"+side]=note.value;note.hidden=true;});
+  }
+  const area=make(section,"div");area.hidden=true;
+  const questions=Object.entries(data.questions).filter(([d])=>data.subject||d==="beauty"||d==="natural");
+  for (const [dim,prompt] of questions) {
+    const field=make(area,"fieldset");
+    make(field,"legend",prompt);
+    for (const [val,txt] of [["left","左"],["right","右"],["tie","同じ"],["unknown","分からない"]]) {
+      const label=make(field,"label"), input=make(label,"input");
+      input.type="radio";input.name=i+"_"+dim;input.value=val;label.append(txt);
+    }
+  }
+  const reason=make(area,"label","どの部分を見て、どう感じましたか（任意）");
+  const note=make(reason,"textarea");note.maxLength=400;note.rows=2;
+  tabs.push({area,row,questions,note});
+}
+id("next").onclick=()=>{
+  first.forEach(save=>save());
+  id("step").textContent="02 ／ 02";id("title").textContent="見え方を比べてください";
+  id("intro").textContent=(data.subject?"題材は「"+data.subject+"」です。":"")+"項目ごとに近い方を選んでください。";
+  for (const {area} of tabs) {
+    area.hidden=false;
+    area.querySelectorAll("input").forEach(x=>x.required=true);
+  }
+  id("next").hidden=true;id("save").hidden=false;scrollTo(0,0);
+};
+id("form").onsubmit=e=>{
+  e.preventDefault();if(id("save").hidden)return;
+  const answers=new FormData(id("form"));
+  tabs.forEach(({row,questions,note},i)=>{
+    for (const [key] of questions) row.answers[key]=answers.get(i+"_"+key);
+    row.reason=note.value;
+  });
+  const url=URL.createObjectURL(new Blob([JSON.stringify(ballot,null,2)],{type:"application/json"}));
+  const a=document.createElement("a");a.href=url;a.download="vote-"+session.slice(0,8)+".json";a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),3000);id("message").textContent=" 保存先を確認してください。";
+};
+</script>
+</html>

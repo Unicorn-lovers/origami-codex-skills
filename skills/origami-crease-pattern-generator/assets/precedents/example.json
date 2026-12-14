@@ -1,0 +1,25 @@
+{
+  "facts": [
+    [
+      "触角",
+      "needs",
+      "length"
+    ],
+    [
+      "触角",
+      "shares",
+      "翅"
+    ],
+    [
+      "翅",
+      "has",
+      "surplus"
+    ]
+  ],
+  "allow": [
+    "layout"
+  ],
+  "protect": [
+    "翅の展開幅"
+  ]
+}

@@ -1,0 +1,69 @@
+[
+  {
+    "title": "メガネモチノウオ",
+    "spec": {
+      "facts": [
+        [
+          "眼鏡のつる模様",
+          "needs",
+          "detail"
+        ],
+        [
+          "眼鏡のつる模様",
+          "shares",
+          "口周辺"
+        ],
+        [
+          "口周辺",
+          "has",
+          "surplus"
+        ]
+      ],
+      "allow": [
+        "layout",
+        "folds"
+      ]
+    },
+    "forecast": [
+      "reserve"
+    ],
+    "author": "KENKEN",
+    "url": "https://note.com/kenkenorigami/n/n15a7a16a5071",
+    "date": "2024-02-26",
+    "locator": "「過去作の振り返り」1.0の課題まで → 2.0から「完成」",
+    "account": "口に余りがあり模様がなかった。のちに顔の表情を再検討し、唇を作るうちにぐらい折りで立体化できると気づいた。",
+    "comparison": "unreported",
+    "limitation": "口と模様の紙を共有できるという仮定は未確認。作者がその余りを模様へ送ったとは書かれていない。捨てかけた折り方を再評価したことが重要。"
+  },
+  {
+    "title": "化け草履",
+    "spec": {
+      "facts": [
+        [
+          "口",
+          "needs",
+          "detail"
+        ],
+        [
+          "口",
+          "shares",
+          "顔"
+        ]
+      ],
+      "allow": [
+        "layout",
+        "folds"
+      ]
+    },
+    "forecast": [
+      "split"
+    ],
+    "author": "折り紙大好き中学生りゅーせー",
+    "url": "https://note.com/holy_tulip8669/n/nb9f120f4050a",
+    "date": "2026-08-16",
+    "locator": "4節の試作3まで → 二か所の試作4と5節",
+    "account": "口がまだ甘いと感じた。大きさを試すため紙を貼り合わせ、唇を作り歯を検討。後の試作で歯の部分だけ細かく折った。ボンド使用の記述もある。",
+    "comparison": "different_reported_action",
+    "limitation": "記事にある歯の局所的な細分と、一つのカドを割る案を同一視しない。カド割り自体の有無も不明。"
+  }
+]

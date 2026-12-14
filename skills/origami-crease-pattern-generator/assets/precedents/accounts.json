@@ -1,0 +1,555 @@
+{
+  "sources": {
+    "giraffe": {
+      "author": "小松英夫",
+      "title": "折り紙作品のできるまで：キリン編",
+      "date": "2003-08-30（2005-07-25修正）",
+      "family": "animal",
+      "url": "https://komatsu.origami.jp/article/girafferepo.html"
+    },
+    "camel": {
+      "author": "ろきし",
+      "title": "フタコブラクダ",
+      "date": "2026-03-01",
+      "family": "animal",
+      "url": "https://rokishi-origami.hatenablog.com/entry/2026/03/01/022539"
+    },
+    "reindeer": {
+      "author": "ろきし",
+      "title": "トナカイ",
+      "date": "2026-09-12",
+      "family": "animal",
+      "url": "https://rokishi-origami.hatenablog.com/entry/2026/09/12/135241"
+    },
+    "cicada": {
+      "author": "shinga-origami",
+      "title": "羽化するセミの創作過程",
+      "date": "2024-09-12",
+      "family": "insect",
+      "url": "https://shinga-origami.hatenablog.com/entry/2024/09/12/115120"
+    },
+    "beetle": {
+      "author": "ろきし",
+      "title": "カブトムシ2",
+      "date": "2024-08-22",
+      "family": "insect",
+      "url": "https://rokishi-origami.hatenablog.com/entry/2024/08/22/223625"
+    },
+    "mirror": {
+      "author": "みっちー(折り紙)",
+      "title": "ハリアー",
+      "date": "2026-09-27",
+      "family": "vehicle",
+      "url": "https://note.com/ori_michio/n/n52d5a5207add"
+    },
+    "car": {
+      "author": "suke527776",
+      "title": "GR86の創作過程",
+      "date": "2023-09-08",
+      "family": "vehicle",
+      "url": "https://sukesanorigami.blog.jp/archives/33033791.html"
+    },
+    "sakura": {
+      "author": "suke527776",
+      "title": "桜の花の創作過程",
+      "date": "2022-05-02",
+      "family": "plant",
+      "url": "https://sukesanorigami.blog.jp/archives/24317773.html"
+    },
+    "noodle": {
+      "author": "suke527776",
+      "title": "ナポリタンの創作過程",
+      "date": "2018-03-25",
+      "family": "food",
+      "url": "https://sukesanorigami.blog.jp/archives/8140069.html"
+    },
+    "octopus": {
+      "author": "しらすミカン",
+      "title": "タコ",
+      "date": "2021-09-06",
+      "family": "marine",
+      "url": "https://note.com/shirasu_mikan/n/n5bdd6dd11bae"
+    },
+    "deer": {
+      "author": "Tomoaki Hamanaka",
+      "title": "鹿の壁掛け",
+      "date": "2024-05-14",
+      "family": "animal",
+      "url": "https://kamiori-studio.jp/ja/blog/a-deer-hanging-on-the-wall"
+    },
+    "lion": {
+      "author": "しいたけ",
+      "title": "折り紙作品「ライオン」について",
+      "date": "2023-08-24",
+      "family": "animal",
+      "url": "https://note.com/shitake900/n/n25595aa9e22c"
+    }
+  },
+  "cases": [
+    {
+      "id": "P01",
+      "source": "giraffe",
+      "locator": "「答えは展開図に」試作写真から完成後の自立性の検討",
+      "account": {
+        "before": "頭で紙を持て余し、写実寄りの胴に対して首から上が大きく見えた。",
+        "choice": "胴と脚の構造を残せる中心線の回転を試し、頭と腹の紙が減る配置を選んだ。尾の領域は小さくなる。",
+        "after": "顔は気に入ったが、首から上はまだ大きい。前に倒れやすい点も残った。"
+      },
+      "reading": {
+        "focus": "頭",
+        "link": "shares",
+        "other": "胴",
+        "needs": [
+          "slim"
+        ],
+        "focus_has": [
+          "surplus"
+        ],
+        "other_has": [],
+        "move": "remap",
+        "alternative": "顔の改善と頭身は別の評価。頭部の厚みを減らせても首の長さや傾きは変わらない可能性がある。",
+        "failed": null
+      }
+    },
+    {
+      "id": "P02",
+      "source": "camel",
+      "locator": "「創作過程」展開図案1〜3、展開図2種から全体試作その1",
+      "account": {
+        "before": "前脚を紙の隅に配すと頭に余裕があるが、前脚が薄くなりそうだった。",
+        "choice": "蹄と前脚の厚みのために外周にひだを追加した案を参考に折った。",
+        "after": "こぶと胴を評価し、長過ぎた前脚は根元で段折りした。厚さの測定値はない。"
+      },
+      "reading": {
+        "focus": "前脚",
+        "link": "shares",
+        "other": "外周",
+        "needs": [
+          "support",
+          "detail"
+        ],
+        "focus_has": [
+          "thin"
+        ],
+        "other_has": [],
+        "move": "budget",
+        "alternative": "支持不足なら薄さのほか、長い腕で曲がりやすい可能性もある。",
+        "failed": null
+      }
+    },
+    {
+      "id": "P03",
+      "source": "camel",
+      "locator": "「創作過程」全体試作その2の直後、22.5度にそろえた図から完成",
+      "account": {
+        "before": "角度を統一すると首のひだが細くなり、中割りが引っ掛かると予想した。",
+        "choice": "差は小さいと見て統一案を本折りした。首と頭の調整に失敗し、案を捨てた。",
+        "after": "全体試作その1の構造で完成させた。失敗の直接原因は記述から特定できない。"
+      },
+      "reading": {
+        "focus": "首",
+        "link": "joins",
+        "other": "頭",
+        "needs": [
+          "clearance"
+        ],
+        "focus_has": [
+          "narrow"
+        ],
+        "other_has": [],
+        "move": "restore",
+        "alternative": "局所のひだ幅に加え、頭まで連続した折順や角度も変わり得る。",
+        "failed": "narrow"
+      }
+    },
+    {
+      "id": "P04",
+      "source": "reindeer",
+      "locator": "図3→図4→図5、図6の蹄の判断",
+      "account": {
+        "before": "後脚が弱い。前脚が予想より長く、根元に意図しない帯があった。",
+        "choice": "帯込みの前脚に長さを合わせる方針で後ろ側に領域を足し、試作した。",
+        "after": "後半身の形を決めた。角も豊かになったが、途中の履歴が少ない。蹄を出すには短く、省略。"
+      },
+      "reading": {
+        "focus": "後脚",
+        "link": "shares",
+        "other": "胴",
+        "needs": [
+          "length",
+          "support"
+        ],
+        "focus_has": [
+          "short"
+        ],
+        "other_has": [],
+        "move": "budget",
+        "alternative": "長さの違いは根元をどこに読むかでも変わる。帯の全幅が伸び代とは限らない。",
+        "failed": null
+      }
+    },
+    {
+      "id": "P05",
+      "source": "reindeer",
+      "locator": "図6の課題から図7",
+      "account": {
+        "before": "耳が小さく前寄りだった。試作を扱ううち角の後ろに余りを見つけた。",
+        "choice": "耳を別の位置から取った。",
+        "after": "顔に紙のゆとりが生まれ、余分な線を減らせた。"
+      },
+      "reading": {
+        "focus": "耳",
+        "link": "shares",
+        "other": "角の後ろ",
+        "needs": [
+          "detail",
+          "width"
+        ],
+        "focus_has": [
+          "short"
+        ],
+        "other_has": [
+          "surplus"
+        ],
+        "move": "reserve",
+        "alternative": "耳の大きさを直すより、根元が移るだけで頭の輪郭の印象が変わるかもしれない。",
+        "failed": null
+      }
+    },
+    {
+      "id": "P06",
+      "source": "reindeer",
+      "locator": "図8から図9(a)〜(d)",
+      "account": {
+        "before": "角が太かった。沈めの幅を半減すると、二か所にずれが出た。厚みが増すことを懸念した。",
+        "choice": "図上で接続の筋を引き直し、全体へ反映した。",
+        "after": "図上でずれが消えた。厚みの減少量は不明。"
+      },
+      "reading": {
+        "focus": "角",
+        "link": "joins",
+        "other": "分岐",
+        "needs": [
+          "slim",
+          "continuity"
+        ],
+        "focus_has": [
+          "bulk"
+        ],
+        "other_has": [
+          "offset"
+        ],
+        "move": "route",
+        "alternative": "ずれが小さくても、分岐の層順や可動域の方が制約になることがある。",
+        "failed": null
+      }
+    },
+    {
+      "id": "P07",
+      "source": "cicada",
+      "locator": "四鶴試作の問題点から脚の位置の変更、色分け案の試作",
+      "account": {
+        "before": "幼虫が小さく、上からは成虫にしか見えない。幼虫の脚の多くは厚い。羽と腹は気に入っていた。",
+        "choice": "成虫の構造を残す方針で領域を足し、脚をずらして元の前脚の領域を触角に回した。",
+        "after": "大きさの釣り合いは取れた。色分け案では幼虫の頭と沈めに問題が残った。"
+      },
+      "reading": {
+        "focus": "幼虫",
+        "link": "shares",
+        "other": "成虫",
+        "needs": [
+          "width",
+          "detail",
+          "slim"
+        ],
+        "focus_has": [
+          "bulk",
+          "short"
+        ],
+        "other_has": [],
+        "move": "budget",
+        "alternative": "上から見えないなら、大きさと同時に成虫に隠れる範囲も調べる。",
+        "failed": null
+      }
+    },
+    {
+      "id": "P08",
+      "source": "cicada",
+      "locator": "インサイドアウトの試作から最後の試作",
+      "account": {
+        "before": "色を変える案で沈めができず、幼虫の頭が内部カドになった。",
+        "choice": "付加量を維持して色の切り替えを諦め、一値性を保つ構成にした。",
+        "after": "沈めやすく、頭は角から取れた。幼虫の脚の短さは受け入れた。"
+      },
+      "reading": {
+        "focus": "幼虫の頭",
+        "link": "joins",
+        "other": "色の切替部",
+        "needs": [
+          "clearance",
+          "detail"
+        ],
+        "focus_has": [],
+        "other_has": [],
+        "move": "omit",
+        "alternative": "色の違い自体と、色を出す経路の影響を切り分けたい。",
+        "failed": "color"
+      }
+    },
+    {
+      "id": "P09",
+      "source": "beetle",
+      "locator": "前作との比較、16等分構造、鞘羽の仕上げとホイル紙について",
+      "account": {
+        "before": "前作では鞘羽に内部カドを使い、体高を構造で作った。",
+        "choice": "今回は薄い辺カドで鞘羽を作り、内側を膨らませた。本折りの胸と鞘羽にはホイル紙を糊で裏打ちした。",
+        "after": "立体感を作りやすいと評価。脚は短く写実性が下がったが、重量感は増したと記す。"
+      },
+      "reading": {
+        "focus": "鞘羽",
+        "link": "shares",
+        "other": "胴",
+        "needs": [
+          "slim",
+          "volume"
+        ],
+        "focus_has": [],
+        "other_has": [],
+        "move": "remap",
+        "alternative": "裏打ちや体高の作り方も異なる。無糊で離した後も保つとは限らない。",
+        "failed": null
+      }
+    },
+    {
+      "id": "P10",
+      "source": "mirror",
+      "locator": "「創作の流れ」完成作の3パーツと構造のイメージ図の間",
+      "account": {
+        "before": "前部付近の内部カドではミラーが厚く折りにくいと感じた。",
+        "choice": "別の領域からミラーを作って所定位置に運ぶ構造を考えた。",
+        "after": "車輪を含む部分を後ろから前へ一度曲げる案では車体が整わず、二度曲げる形を採用した。ミラーの厚みの比較値はない。"
+      },
+      "reading": {
+        "focus": "ミラー",
+        "link": "shares",
+        "other": "車体",
+        "needs": [
+          "slim",
+          "clearance"
+        ],
+        "focus_has": [
+          "bulk"
+        ],
+        "other_has": [],
+        "move": "remap",
+        "alternative": "カドの種別だけでなく、途中で周辺を閉じてしまうことが扱いにくさを生む可能性もある。",
+        "failed": null
+      }
+    },
+    {
+      "id": "P11",
+      "source": "car",
+      "locator": "試作を人に見せた段落、フェンダーの試行から側面の窓の幅変更",
+      "account": {
+        "before": "タイヤが薄い、フェンダー内へ収めてほしいと言われた。",
+        "choice": "立体的に収めようとすると余計な線が多くなり、従来の方向へ戻した。側窓を狭め、フェンダーを広げた。",
+        "after": "輪郭は近づいたと感じた。ライト付近の曲面には苦労した。"
+      },
+      "reading": {
+        "focus": "フェンダー",
+        "link": "joins",
+        "other": "タイヤ",
+        "needs": [
+          "detail",
+          "volume"
+        ],
+        "focus_has": [],
+        "other_has": [
+          "thin"
+        ],
+        "move": "restore",
+        "alternative": "タイヤの太さ、前後関係、外周の傾きは別々に見分けられる。",
+        "failed": "enclose"
+      }
+    },
+    {
+      "id": "P12",
+      "source": "sakura",
+      "locator": "試作1から試作2、続く7.5cmの試作",
+      "account": {
+        "before": "同じ辺カドで花弁をそろえたが、雄しべのない試作は桜らしくなかった。花弁の形も疑った。",
+        "choice": "空いている領域から雄しべを作って再試作した。",
+        "after": "15cmの試作は糊なしでもある程度安定し、雄しべを残すことにした。小さい紙の試作では接着も使用した。"
+      },
+      "reading": {
+        "focus": "雄しべ",
+        "link": "shares",
+        "other": "中央周辺",
+        "needs": [
+          "detail"
+        ],
+        "focus_has": [],
+        "other_has": [
+          "surplus"
+        ],
+        "move": "reserve",
+        "alternative": "雄しべ以外に花弁の先の切れ込みの表現でも別の花との区別がつくかもしれない。",
+        "failed": null
+      }
+    },
+    {
+      "id": "P13",
+      "source": "noodle",
+      "locator": "1回目の問題点から64等分の試作、末尾の未実施案",
+      "account": {
+        "before": "フォークが太く、麺が巻き付いていなかった。",
+        "choice": "細かく等分し、麺を長くするためフォークの位置を移す方針で、64等分の試作へ進んだ。",
+        "after": "2回目を評価したが、フォークの平たい感じは足りなかった。完成後の皿の拡張案は保留した。"
+      },
+      "reading": {
+        "focus": "麺",
+        "link": "shares",
+        "other": "フォーク",
+        "needs": [
+          "length"
+        ],
+        "focus_has": [
+          "short"
+        ],
+        "other_has": [
+          "bulk"
+        ],
+        "move": "budget",
+        "alternative": "麺の有効長はフォークの太さや巻く角度でも変わる。等分数も同時に変わった。",
+        "failed": null
+      }
+    },
+    {
+      "id": "P14",
+      "source": "octopus",
+      "locator": "「創作過程」試作4、試作5・6の後の緑丸と赤丸",
+      "account": {
+        "before": "頭のために輪にしたひだが、足のカドを出す際に干渉した。",
+        "choice": "ひだの位置をずらした。作者によると最初の全体試作は開いて再利用しており写真はない。",
+        "after": "続く全体試作で幅も修正し、足を出した。仕上げでは頭に詰め物をした。"
+      },
+      "reading": {
+        "focus": "足",
+        "link": "joins",
+        "other": "頭",
+        "needs": [
+          "clearance"
+        ],
+        "focus_has": [],
+        "other_has": [
+          "pleats"
+        ],
+        "move": "route",
+        "alternative": "ひだを残したまま脚を先に出しても干渉が消えるなら、閉じる順も関わる。",
+        "failed": null
+      }
+    },
+    {
+      "id": "P15",
+      "source": "octopus",
+      "locator": "試作6直後の青丸と全体試作の終わり",
+      "account": {
+        "before": "一マス幅の足では細いと感じた。",
+        "choice": "二度目の全体試作で二マス幅に変えた。",
+        "after": "足を折り出して全体試作を終えた。作者はこの調整に最も時間がかかったと振り返る。"
+      },
+      "reading": {
+        "focus": "足",
+        "link": "shares",
+        "other": "脚の根元",
+        "needs": [
+          "width"
+        ],
+        "focus_has": [
+          "thin"
+        ],
+        "other_has": [],
+        "move": "budget",
+        "alternative": "見えている幅と原紙の幅は違う。先の向きだけでも細く見える可能性がある。",
+        "failed": null
+      }
+    },
+    {
+      "id": "P16",
+      "source": "deer",
+      "locator": "「デザインプロセス」鼻筋の立体化から全体習作、「作品ギャラリー」直後",
+      "account": {
+        "before": "毛と顔の面の両方を重視し、突出する鼻を起点にした。",
+        "choice": "鼻筋の立体化で出た角度のずれを角の根元で受け、幅変換のひだを毛のミウラ折りにも使った。",
+        "after": "生え際の見え方を評価した。全体の接続には苦労し、完成後も角は少し垂れた。"
+      },
+      "reading": {
+        "focus": "角の根元",
+        "link": "joins",
+        "other": "鼻筋",
+        "needs": [
+          "continuity",
+          "detail"
+        ],
+        "focus_has": [],
+        "other_has": [
+          "offset",
+          "pleats"
+        ],
+        "move": "route",
+        "alternative": "接続の線が自然に見えることと、根元が支えになることは切り分けたい。",
+        "failed": null
+      }
+    },
+    {
+      "id": "P17",
+      "source": "lion",
+      "locator": "目鼻口が足りない試作からたてがみへの接続",
+      "account": {
+        "before": "一つの内部カドがあり、目鼻口が足りなかった。",
+        "choice": "領域を足すよりカドを割る方が有効と判断し、鼻と口の取り方を試した。",
+        "after": "簡素なカド割りを得て、鼻筋を半分にして目の位置へ紙を送り、たてがみへの接続へ進んだ。"
+      },
+      "reading": {
+        "focus": "鼻と口",
+        "link": "shares",
+        "other": "顔",
+        "needs": [
+          "detail"
+        ],
+        "focus_has": [],
+        "other_has": [],
+        "move": "split",
+        "alternative": "分割できても各先端が短すぎれば識別手掛かりが失われる。",
+        "failed": null
+      }
+    },
+    {
+      "id": "P18",
+      "source": "lion",
+      "locator": "後ろ足と尾の領域不足、魚の基本形の赤線から「最終試作」の直前",
+      "account": {
+        "before": "後足と尾の紙が足りず、そのまま足すと胴が長くなると考えた。",
+        "choice": "後で胴を折り込む量を見越して脚へ回す方針で、何枚か失敗した後、付加部分と基本形の接続を重ねた。",
+        "after": "脚と尾の出方を評価し、大きな紙での試作へ進んだ。"
+      },
+      "reading": {
+        "focus": "後脚と尾",
+        "link": "shares",
+        "other": "胴",
+        "needs": [
+          "length"
+        ],
+        "focus_has": [
+          "short"
+        ],
+        "other_has": [
+          "surplus"
+        ],
+        "move": "budget",
+        "alternative": "胴の折り込み予定が姿勢によって減ると、見込んだ分を使えない。",
+        "failed": null
+      }
+    }
+  ]
+}
