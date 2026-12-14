@@ -390,7 +390,52 @@ def solve_angles(state, actions, a, b, ratio, limit=4):
                     return
 
 
-def run(spec, *, directory=Path("."), compare_to=None, pin_origins=None):
+def observed_node(state, uid, parent, act, *, pts, pairs, original, goal, side):
+    obs, positions, distances = features(state, pts, pairs)
+    sightlines = {}
+    for target in (original, goal):
+        if "window" in target:
+            w = target["window"]
+            row = window(
+                state,
+                target["camera_base"],
+                [positions[i] for i in pairs[target["pair"]]],
+                w["azimuth"],
+                w["elevation"],
+            )
+            sightlines[digest(encode(target))] = row
+            if target is goal and row:
+                obs["views"]["paper"] = row
+    return dict(
+        id=uid,
+        parent=parent,
+        action=act,
+        state=state,
+        metrics=obs["metrics"],
+        sightlines=sightlines,
+        cues=obs["cues"],
+        points=positions,
+        distances=distances,
+        views=obs["views"],
+        center=obs["center"],
+        unknown=obs["unknown"],
+        key=fingerprint(state, side),
+    )
+
+
+def violation(row, pins, bounds, side):
+    if row["metrics"]["crossing"] > 0.5:
+        return "suspected_intersection"
+    for pin, ref in pins:
+        if math.dist(sheet.position(row["state"], pin["point"]), ref) > side * (pin["tolerance"] + EPS):
+            return "pin"
+    for k, (lo, hi) in bounds.items():
+        if not lo - EPS <= row["metrics"][k] <= hi + EPS:
+            return "bound:" + k
+    return None
+
+
+def run(spec, *, directory=Path("."), compare_to=None, pin_origins=None, resumed_aim=None):
     initial, budget = setup(spec, Path(directory))
     side, pts = landmarks(initial, spec.get("watch", []))
     pairs = pairs_of(pts, side)
@@ -399,6 +444,9 @@ def run(spec, *, directory=Path("."), compare_to=None, pin_origins=None):
         check(len(pins) == len(pin_origins), "pin reference mismatch")
         pins = [(p, ref) for (p, _), ref in zip(pins, pin_origins)]
     goal = {"seek": dict(spec.get("seek", {}))}
+    if resumed_aim is not None:
+        check(compare_to is None and goal["seek"] == resumed_aim["seek"], "inconsistent resumed aim")
+        goal = deepcopy(resumed_aim)
     # Replay uses the same candidate generation; only the selected objective can change.
     if compare_to is not None:
         original = compare_to["aim"]
@@ -423,49 +471,12 @@ def run(spec, *, directory=Path("."), compare_to=None, pin_origins=None):
     graph, events, levels = {}, [], []
 
     def snap(state, uid, parent=None, act=None):
-        obs, positions, distances = features(state, pts, pairs)
-        sightlines = {}
-        for target in (original, goal):
-            if "window" in target:
-                w = target["window"]
-                row = window(
-                    state,
-                    target["camera_base"],
-                    [positions[i] for i in pairs[target["pair"]]],
-                    w["azimuth"],
-                    w["elevation"],
-                )
-                sightlines[digest(encode(target))] = row
-                if target is goal and row:
-                    obs["views"]["paper"] = row
-        return dict(
-            id=uid,
-            parent=parent,
-            action=act,
-            state=state,
-            metrics=obs["metrics"],
-            sightlines=sightlines,
-            cues=obs["cues"],
-            points=positions,
-            distances=distances,
-            views=obs["views"],
-            center=obs["center"],
-            unknown=obs["unknown"],
-            key=fingerprint(state, side),
+        return observed_node(
+            state, uid, parent, act, pts=pts, pairs=pairs, original=original, goal=goal, side=side
         )
 
     def reject(row):
-        if row["metrics"]["crossing"] > 0.5:
-            return "suspected_intersection"
-        for pin, ref in pins:
-            if math.dist(sheet.position(row["state"], pin["point"]), ref) > side * (
-                pin["tolerance"] + EPS
-            ):
-                return "pin"
-        for k, (lo, hi) in spec.get("bounds", {}).items():
-            if not lo - EPS <= row["metrics"][k] <= hi + EPS:
-                return "bound:" + k
-        return None
+        return violation(row, pins, spec.get("bounds", {}), side)
 
     root = snap(initial, "n0")
     check(not reject(root), f"initial state violates a guard: {reject(root)}")
@@ -935,6 +946,9 @@ def follow(previous, reading, *, trial=None):
         "landmark correspondence lost",
     )
     report["prelude"] = [previous["nodes"][k] for k in compare["path"]]
+    if "touch_origin" in previous:
+        report["touch_origin"] = previous["touch_origin"]
+        report["limitations"].append(previous["touch_origin"]["notice"])
     report["reading"] = reading
     return report
 

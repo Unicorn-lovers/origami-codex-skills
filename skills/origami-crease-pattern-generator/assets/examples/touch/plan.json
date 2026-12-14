@@ -1,0 +1,31 @@
+{
+  "id": "jaw-transfer",
+  "basis": "synthetic",
+  "specimen": "demo-d-001",
+  "observer": "sim-01",
+  "policy": "free",
+  "brief": "二つの紙端の間に細い背景を残す。開きが大きければ、別の動作の表現を考える。",
+  "watch": "原紙の右上と右下を追う。手前の面は固定し、握った指と層の滑りを区別する。",
+  "stop": "根元が別の筋へ移ったら止め、元の折り目の回転として扱わない。",
+  "resolution_deg": 0.5,
+  "context": {
+    "protocol": "demo-turn-1",
+    "structure": "single-hinge",
+    "stock": "demo-d",
+    "crease": "refold",
+    "passes": 1,
+    "grain": "parallel",
+    "surface": "uncoated",
+    "contact": "free",
+    "support": "flat-base",
+    "grip": "pad-on-tip",
+    "layers": 1,
+    "thickness_mm": 0.105,
+    "width_mm": 50,
+    "arm_mm": 40,
+    "hold_s": 2,
+    "read_s": 10,
+    "start_deg": 90,
+    "turn_deg": 61.0449756
+  }
+}

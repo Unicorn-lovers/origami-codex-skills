@@ -1,0 +1,7 @@
+{
+  "held_deg": 54,
+  "onset_deg": 32,
+  "signs": ["resistance", "stall"],
+  "location": "右側の自由端を支える指",
+  "observation": "合成例。送りの途中から抵抗が増し、手前の縁を止めたまま奥の縁が止まる。"
+}

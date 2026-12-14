@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>ひと折りの観察帳 ｜ 予測と観察</title>
+<style>
+:root{--ink:#133f42;--muted:#526963;--line:#d7e1da;--paper:#fffefa;--mint:#dfefea;--rust:#aa4223;--teal:#08736b;--blue:#535ba1}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color:var(--ink);background:#f3f3ed;font:14px/1.7 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic",Meiryo,sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+main{max-width:1200px;padding:24px clamp(14px,3vw,36px) 52px;margin:auto}
+h1,h2,h3,p,dl,dd{margin:0}
+h1{font:600 clamp(22px,3vw,30px)/1.4 "Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.05em}
+h2{font-size:18px;letter-spacing:.045em}h3{font-size:15px}
+small,.sub,dt,footer{color:var(--muted);font-size:12px}
+header,.row,nav,.controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{padding-bottom:17px;border-bottom:1px solid #cad5ce}
+.kicker,code,b,.order{font:600 11px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.085em}
+.kicker,.order{color:var(--rust)}
+nav,.controls{padding:4px;gap:3px;background:#e4e9e2;border-radius:11px;flex-wrap:nowrap}
+nav,.push{margin-left:auto}
+button,summary{color:inherit;font:inherit;font-weight:600;cursor:pointer}
+button{background:none;border:0;border-radius:8px;padding:8px 18px;min-height:40px;flex:1;white-space:nowrap}
+button:hover:enabled{background:#f8f9f5}
+button[aria-pressed=true],button[aria-pressed=true]:hover{background:var(--ink);color:white}
+button:disabled{opacity:.46;cursor:default}
+:focus-visible{outline:3px solid #d77a48;outline-offset:2px}
+[hidden],.warn:empty{display:none!important}
+.lead{padding:18px 0;gap:8px 12px}
+.badge{font-size:12px;font-weight:700;padding:3px 10px;background:#f9dfcf;color:#943913;border-radius:5px}
+code{font-size:12px;color:var(--muted);letter-spacing:.02em}
+.grid{display:grid;grid-template-columns:1.55fr 1fr;align-items:start;gap:16px}
+.card{padding:clamp(15px,2vw,23px);border:1px solid var(--line);background:var(--paper);border-radius:17px}
+.order{margin-right:10px;font-size:13px}
+.controls{background:#edf1eb;margin:10px 0 14px}
+.controls button{font-size:13px;padding:5px 2px}
+#chart,#labChart{width:100%;height:220px;display:block;margin-top:12px;overflow:visible}
+#stages{margin:0 0 16px 40px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;line-height:1.4}
+.stats>div+div{border-left:1px solid var(--line)}
+.stats span{font-weight:600;font-size:13px}
+.stats strong{display:block;font-size:clamp(18px,2.2vw,25px);margin:3px 0}
+.stats small{display:block}
+.target{color:#526963}.before{color:var(--blue)}.during{color:var(--teal)}.read{color:var(--rust)}
+details,footer{border-top:1px solid var(--line);margin-top:15px;padding-top:12px}
+summary{font-size:13px}
+details p{margin-top:8px}
+#projection{background:#e9f3ef;align-self:stretch;display:flex;flex-direction:column}
+#poses{background:#d9e7e1}
+#pose{display:block;width:100%;flex:1;min-height:190px;height:209px;background:radial-gradient(#a5c6bd 0.6px,transparent 1px) 0 0/14px 14px}
+#poseLabel{font-size:12px;font-weight:600;color:var(--teal)}
+#poseStats{grid-template-columns:repeat(3,1fr);margin:14px 0}
+#poseStats>div{border-color:#c6dbd1}
+dt{font-weight:600;margin-top:12px}
+dd{margin-top:2px}
+.warn{background:#fbe8d9;border-radius:8px;padding:10px 13px;color:#8d3818;margin-bottom:14px}
+#probe h3{margin-top:10px}
+#probe .sub{margin-top:8px}
+.wide{grid-column:1/-1}
+#labChart{height:288px}
+table{width:100%;border-collapse:collapse;text-align:right;font-size:13px;margin-top:12px}
+td,th{border-bottom:1px solid var(--line);padding:7px 3px}
+th:first-child{text-align:left}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px;font-weight:600;font-size:13px}
+#lab p+p,#lab h3{margin-top:14px}
+a{color:var(--teal);text-underline-offset:3px}
+@media(max-width:900px){
+  .grid{grid-template-columns:1fr}
+  #pose{flex:none;height:230px}
+  .wide{grid-column:auto}
+  #projection,#notes,#probe{align-self:auto}
+}
+@media(max-width:590px){
+  main{padding-top:14px}
+  nav{width:100%}
+  header{padding-bottom:10px}
+  .lead{padding:13px 0}.lead p{width:100%;order:3}
+  .grid{gap:12px}
+  #chart{height:190px}
+  #labChart{height:240px}
+  #stages{margin-left:32px}
+  .controls button,.stats span,.stats small{font-size:11px}
+  .stats small{line-height:1.7}
+  h2{font-size:16px}.row{gap:6px}
+  #pose{height:200px}
+}
+@media print{body{background:white}nav{display:none}.card{break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <svg width="48" height="48" viewBox="0 0 50 50" aria-hidden="true">
+    <path d="M4 40 14 10 46 5 35 35Z" fill="#d0e7df" stroke="#19625b"/>
+    <path d="M4 40 27 18 35 35Z" fill="#176059"/>
+    <path d="M4 40 46 5 35 35Z" fill="#fffefa" stroke="#176059"/>
+    <path d="m20 27 15 8" stroke="#b24722" stroke-width="1.6" stroke-dasharray="3 2"/>
+    <circle cx="20" cy="27" r="3" fill="#b24722"/>
+  </svg>
+  <div><div class="kicker">ORIGAMI &nbsp; / &nbsp; TOUCH &nbsp; 12</div><h1>ひと折りの観察帳</h1></div>
+  <nav aria-label="表示内容">
+    <button id="trialTab" aria-pressed="true" aria-controls="trial">予測と観察</button>
+    <button id="labTab" aria-pressed="false" aria-controls="lab">公表データ</button>
+  </nav>
+</header>
+<noscript>グラフを表示するには JavaScript を有効にしてください。</noscript>
+<section id="trial">
+  <div class="row lead"><span id="basis" class="badge"></span><p id="brief"></p><code class="push" id="trialId"></code></div>
+  <div class="warn" id="warning"></div>
+  <div class="grid">
+    <section class="card">
+      <div class="row"><h2><span class="order">01</span>折り始めからの回転角</h2><small class="push" id="hold"></small></div>
+      <svg id="chart" role="img" aria-label="保持中、解放直後、その後の相対回転角"></svg>
+      <div id="stages" class="controls" role="group" aria-label="観察時点を選択"></div>
+      <div class="stats" id="stats" aria-live="polite"></div>
+      <p id="control" class="sub" style="margin-top:12px" hidden></p>
+      <details>
+        <summary>予測の根拠と誤差</summary>
+        <p class="sub">差は観察値から各値を引いたものです。事前予測にはこの試行の観察を使いません。保持中の更新には、その時点までの記録を使います。</p>
+        <div id="checks"></div>
+      </details>
+    </section>
+    <section class="card" id="projection" hidden>
+      <div class="row"><h2><span class="order">02</span>折り姿の比較</h2><span class="push" id="poseLabel"></span></div>
+      <div id="poses" class="controls" role="group" aria-label="投影に使う角度"></div>
+      <svg id="pose" role="img" aria-label="選択した角度による一軸投影">
+        <defs>
+          <linearGradient id="base" x2="0.2" y2="1"><stop stop-color="#a9d9cc"/><stop offset="1" stop-color="#579f94"/></linearGradient>
+          <linearGradient id="fold" x2="0.6" y2="1"><stop stop-color="#fff1cf"/><stop offset="1" stop-color="#f3a571"/></linearGradient>
+        </defs>
+        <g id="drawing"></g>
+      </svg>
+      <div id="poseStats" class="stats" aria-live="polite">
+        <div><span>回転角</span><strong id="angle"></strong></div>
+        <div><span>二点間の距離</span><strong id="distance"></strong></div>
+        <div><span>背景の抜け</span><strong id="span"></strong></div>
+      </div>
+      <p class="sub" id="poseNote"></p>
+    </section>
+    <section class="card" id="notes"><h2>観察の記録</h2><dl id="observations"></dl><details><summary>試行の条件と出所</summary><dl id="conditions"></dl></details></section>
+    <section class="card" id="probe"><h2>次に見分けること</h2><h3 id="action"></h3><dl id="steps"></dl><div id="ideas"></div></section>
+  </div>
+</section>
+<section id="lab" hidden>
+  <div class="row lead"><span class="badge">公表図の読取</span><p id="scope"></p><code class="push">FIG. 12(a)</code></div>
+  <div class="grid">
+    <section class="card">
+      <h2>90°での保持時間と、解放後の曲げ角</h2>
+      <div class="legend"><span class="during">● 0 秒保持</span><span class="read">● 20 秒保持</span><span>実線は読取値</span><span>破線は予測値</span></div>
+      <svg id="labChart" role="img" aria-label="保持時間別の曲げ角と後半の予測"></svg>
+      <p class="sub" id="origin"></p>
+      <details><summary>時刻別の読取値と予測値</summary><table>
+        <thead><tr><th>解放後</th><th>0 秒<br>読取</th><th>0 秒<br>予測</th><th>20 秒<br>読取</th><th>20 秒<br>予測</th></tr></thead>
+        <tbody id="labTable"></tbody>
+      </table></details>
+    </section>
+    <section class="card">
+      <h2>後半 3 点の平均絶対誤差</h2>
+      <table><thead><tr><th>保持時間</th><th>対数式</th><th>1 秒の値で固定</th></tr></thead><tbody id="mae"></tbody></table>
+      <h3>最初の 1 秒でどこまで読めるか</h3>
+      <p>解放後 0.2、0.5、1 秒の曲げ角から、時間の対数に対する直線を求めます。2、5、10 秒の角度を予測し、図から読み取った値と比べます。</p>
+      <p id="lateGap"></p>
+      <p class="sub">手元での追試は未実施です。この検算から、新しい紙や手折りの試行での予測精度は判断できません。</p>
+      <footer>出典　<a href="https://www.jstage.jst.go.jp/article/jamdsm/13/1/13_2019jamdsm0004/_article" target="_blank" rel="noopener noreferrer">Nagasawa・Kaneko・Adachi（2019）Fig. 12(a) ↗</a></footer>
+    </section>
+  </div>
+</section>
+<footer id="footer"></footer>
+</main>
+<script type="application/json" id="data">__TOUCH_DATA__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const {plan,sense,outcome,echo,lab}=JSON.parse($('data').textContent);
+const spec=plan.spec, ctx=spec.context, result=outcome.result, note=sense?.note;
+const isNum=Number.isFinite;
+const num=(n,k=1)=>isNum(n)?n.toFixed(k):'—';
+const deg=(n,k=1)=>isNum(n)?num(n,k)+'°':'—';
+const diff=n=>isNum(n)?(n>0?'+':'')+deg(n,2):'—';
+const set=(el,value)=>{el.textContent=value;return el};
+function append(parent,tag,value,css){
+  const el=set(document.createElement(tag),value);
+  if(css)el.className=css;
+  parent.append(el);
+  return el;
+}
+function entries(id,rows){
+  for(const [label,value] of rows)if(value!=null&&value!==''){
+    append($(id),'dt',label);
+    append($(id),'dd',value);
+  }
+}
+function svg(parent,name,attrs,label=''){
+  const el=document.createElementNS('http://www.w3.org/2000/svg',name);
+  for(const [key,value] of Object.entries(attrs))el.setAttribute(key,value);
+  parent.append(el);
+  return set(el,label);
+}
+const textAt=(g,x,y,label,style={})=>svg(g,'text',{x,y,'text-anchor':'middle','font-size':12,fill:'#506763',...style},label);
+const line=(g,x1,y1,x2,y2,stroke='#d9e2dc',width=1,dash='')=>svg(g,'line',{x1,y1,x2,y2,stroke,'stroke-width':width,'stroke-dasharray':dash});
+const dot=(g,cx,cy,r,fill,stroke='white')=>svg(g,'circle',{cx,cy,r,fill,stroke,'stroke-width':1.6});
+const press=(btn,state)=>btn.setAttribute('aria-pressed',String(state));
+const phases=['held_deg','release_deg','later_deg'];
+const names=['保持中','解放直後',isNum(ctx.read_s)?ctx.read_s+' 秒後':'時間経過後'];
+const sources=['ideal','before','during','from_reading'];
+const labels=['目標','事前予測','保持時更新','観察値'];
+const colors=['#526963','#535ba1','#08736b','#b84e26'];
+const marks=['┄','◇','□','●'];
+const reason={
+  stopped:'試行中止',unsafe:'中止の兆候',stop_signal:'中止の兆候',prior_stop_review:'先行試行の中止を要確認',
+  unmeasured:'未計測',off_axis:'軸のずれ',off_axis_offset:'軸のずれ',confounded:'条件が混在',
+  negative_nominal_gap:'隙間が紙の束の公称厚さ未満',shared_evidence:'別の試片と記録が重複',
+  few_independent_sheets:'独立した試片が不足',outside_experience:'先行試行の範囲外',unseen_combination:'条件の組み合わせが範囲外',
+  few_stocks_for_transfer:'紙種が不足',few_training_groups:'比較できる試行が不足',no_reliable_gain:'改善が不十分',unstable_or_extrapolated:'予測が不安定または範囲外'
+};
+const explain=key=>reason[key]||key;
+const values=phases.map(p=>[ctx.turn_deg,plan.prediction.forecasts[p]?.estimate_deg,sense?.prediction.forecasts[p]?.estimate_deg,outcome.values[p]]);
+const stop=plan.prediction.stop||sense?.prediction.stop||outcome.probes?.decision==='stop';
+const warnings=[];
+if(outcome.reason!=='complete')warnings.push('評価保留　'+explain(outcome.reason));
+if(stop)warnings.push('試行を中止し、記録を確認してください。');
+if(echo?.blocked?.length)warnings.push('投影を保留　'+echo.blocked.map(explain).join(' / '));
+set($('warning'),warnings.join('　'));
+set($('basis'),({synthetic:'合成例 · 実紙なし',paper:'実紙の記録',visual:'視覚記録'})[spec.basis]||'出所未確認');
+set($('trialId'),spec.id);
+set($('brief'),spec.brief);
+set($('hold'),isNum(ctx.hold_s)?'保持 '+ctx.hold_s+' 秒':'保持時間不明');
+entries('observations',[
+  ['保持中',note?.observation],['解放後の記録',result.observation],['予想と違った点',result.unexpected],
+  [spec.policy==='fixed'?'別案としての記録':'作品への応用',result.reuse],['条件の混在',result.confound],['次の試行へのメモ',result.next]
+]);
+entries('conditions',[
+  ['試片',spec.specimen],['紙種',ctx.stock],['厚さ',isNum(ctx.thickness_mm)?ctx.thickness_mm+' mm':null],
+  ['初期角',deg(ctx.start_deg)],['読取分解能',spec.resolution_deg+'°'],['変化が始まった角度',isNum(note?.onset_deg)?deg(note.onset_deg):null],
+  ['位置',note?.location],['見る場所',spec.watch],['中止条件',spec.stop],['出所',result.source]
+]);
+const probes=outcome.probes||{}, next=!stop&&probes.next;
+set($('action'),next?.action||probes.reason||'比較は保留です。');
+entries('steps',[['変えずに保つもの',next?.hold],['見る場所',next?.watch],['中止条件',next?.stop],['注意',probes.stop],['方針',probes.guard]]);
+if(next){
+  append($('ideas'),'p','未実施の比較です。見えた動きだけで原因は確定しません。','sub');
+  for(const item of Object.values(next.predictions||{})){
+    const panel=append($('ideas'),'details','');
+    append(panel,'summary',item.see+'場合');
+    for(const idea of probes.ideas||[])if(item.compatible.includes(idea.mechanism)){
+      append(panel,'p',(idea.scope==='side_study'?'別案　':'着想　')+idea.use);
+      append(panel,'p','代わりに失うもの　'+idea.cost+'。確かめる点　'+idea.check+'。','sub');
+    }
+  }
+}
+
+let stage=values[2].some((v,i)=>i&&isNum(v))?2:values[1].slice(1).some(isNum)?1:0;
+let source=3;
+function plot(g,data,left,bottom,shade){
+  g.replaceChildren();
+  const w=g.clientWidth, h=g.clientHeight-bottom;
+  const min=Math.min(...data),max=Math.max(...data);
+  const step=[.05,.1,.2,.5,1,2,5,10,20,30,45,90].find(x=>x*5>=max-min)||90;
+  const low=(Math.floor(min/step)-(min===max?1:0))*step;
+  const high=(Math.ceil(max/step)+(min===max?1:0))*step;
+  const y=n=>h-18-(n-low)*(h-46)/(high-low);
+  shade(w,h);
+  for(let i=0;i<=Math.round((high-low)/step);i++){
+    const n=low+step*i;
+    line(g,left,y(n),w,y(n));
+    textAt(g,left-6,y(n)+4,Number(n.toFixed(2))+'°',{'text-anchor':'end','font-size':11});
+  }
+  return y;
+}
+function drawChart(){
+  const g=$('chart');
+  if(!g.clientWidth)return;
+  const left=$('stages').getBoundingClientRect().left-g.getBoundingClientRect().left;
+  const x=i=>$('stages').children[i].getBoundingClientRect().left-g.getBoundingClientRect().left+$('stages').children[i].clientWidth/2;
+  const y=plot(g,values.flat().filter(isNum),left,0,(w,h)=>{
+    svg(g,'rect',{x:x(stage)-(w-left)/7,y:1,width:(w-left)/3.5,height:h-2,rx:10,fill:'#e6f3ee'});
+  });
+  line(g,left,y(ctx.turn_deg),g.clientWidth,y(ctx.turn_deg),colors[0],1.5,'6 5');
+  for(const j of [1,2,3]){
+    const offset=[0,-12,12,0][j];
+    values.forEach((v,i)=>{
+      if(!isNum(v[j]))return;
+      const cx=x(i)+offset,cy=y(v[j]),color=colors[j];
+      if(i&&isNum(values[i-1][j]))line(g,x(i-1)+offset,y(values[i-1][j]),cx,cy,color,j===3?2.8:1.8,j===3?'':'5 4');
+    });
+  }
+  values.forEach((v,i)=>{
+    for(const j of [1,2,3]){
+      if(!isNum(v[j]))continue;
+      const cx=x(i)+[0,-12,12,0][j],cy=y(v[j]);
+      if(j===3)dot(g,cx,cy,5.5,colors[j]);
+      else svg(g,'rect',{x:cx-4,y:cy-4,width:8,height:8,stroke:colors[j],fill:'#fffefa','stroke-width':2,transform:'rotate('+(j===1?45:0)+' '+cx+' '+cy+')'});
+    }
+    if(isNum(v[3])){
+      let top=y(v[3]);
+      for(const h of v.slice(1,3).filter(isNum).map(y).sort((a,b)=>b-a)){
+        if(h<top&&h>top-30)top=h;
+      }
+      textAt(g,x(i),top-14,deg(v[3]),{fill:colors[3],'font-weight':700,stroke:'#fffefa','stroke-width':4,'paint-order':'stroke'});
+    }
+    const zone=svg(g,'rect',{x:x(i)-(x(1)-x(0))/2,y:0,width:x(1)-x(0),height:g.clientHeight,fill:'transparent',cursor:'pointer'});
+    zone.onclick=()=>selectStage(i);
+  });
+}
+const available=echo&&!echo.blocked?.length&&!stop&&outcome.reason==='complete';
+const poses=phases.map(key=>sources.map((name,i)=>available?(i?echo.projections?.[key]?.[name]:echo.ideal):null));
+function project(row){
+  if(!row?.state?.pose||row.rejected)return null;
+  const axes=row.views?.paper?.axes||row.views?.front?.axes;
+  if(!axes)return null;
+  const xyz=p=>axes.map(a=>a.reduce((sum,v,j)=>sum+v*p[j],0));
+  const faces=row.state.pose.map((face,i)=>{
+    const points=face.map(xyz);
+    return {points,moving:row.action?.moving?.includes(i),depth:points.reduce((v,p)=>v+p[2],0)/points.length};
+  });
+  const pair=echo.pairs?.[echo.goal?.pair]?.map(i=>xyz(row.points[i]));
+  return {faces:faces.sort((a,b)=>a.depth-b.depth),pair,row};
+}
+const views=poses.map(list=>list.map(project));
+const points=views.flat().filter(Boolean).flatMap(view=>view.faces.flatMap(f=>f.points));
+$('projection').hidden=!points.length;
+if(!points.length){
+  if(echo&&!warnings.length)set($('warning'),'投影できる姿勢がありません。');
+  $('probe').classList.add('wide');
+}
+function drawPose(){
+  const g=$('drawing'), w=$('pose').clientWidth, h=$('pose').clientHeight;
+  if(!w)return;
+  g.replaceChildren();
+  const view=views[stage][source];
+  const row=view?.row;
+  set($('angle'),deg(row?.turn_deg));set($('distance'),num(row?.pair_distance,2));set($('span'),num(row?.open_span,2));
+  set($('poseLabel'),names[stage]+' · '+(row?labels[source]:'投影保留'));
+  if(!view){set($('poseNote'),'この時点の投影はありません。');return}
+  set($('poseNote'),(row.views?.paper?'観察方向':'正面')+'からの一軸投影。長さは原図の単位です。紙の厚み、摩擦、層の順序は未検証です。');
+  const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+  const l=Math.min(...xs),r=Math.max(...xs),b=Math.min(...ys),t=Math.max(...ys);
+  const scale=Math.min((w-50)/(r-l||1),(h-30)/(t-b||1));
+  const xy=([x,y])=>[w/2+(x-(r+l)/2)*scale,h/2-(y-(t+b)/2)*scale];
+  for(const f of view.faces)svg(g,'polygon',{points:f.points.map(xy).join(' '),fill:f.moving?'url(#fold)':'url(#base)',stroke:f.moving?'#944526':'#195a57','stroke-width':1.4,'stroke-linejoin':'round'});
+  if(view.pair){
+    const [a,b]=view.pair.map(xy);
+    line(g,...a,...b,'#17403f',1.6,'4 3');
+    for(const p of [a,b])dot(g,...p,4.5,'#173e40');
+  }
+}
+function selectPose(i){
+  source=i;
+  [...$('poses').children].forEach((button,j)=>{
+    button.disabled=!views[stage][j];
+    press(button,j===i);
+  });
+  drawPose();
+}
+function selectStage(i){
+  stage=i;
+  const control=sense?.without_signs?.forecasts?.[phases[i]]?.estimate_deg;
+  $('control').hidden=!isNum(control);
+  if(isNum(control))set($('control'),'同じ保持角で、報告された兆候を使わない場合の予測は '+deg(control,2)+' です。');
+  [...$('stages').children].forEach((btn,j)=>press(btn,j===i));
+  $('stats').replaceChildren();
+  $('checks').replaceChildren();
+  values[i].forEach((n,j)=>{
+    const col=append($('stats'),'div','',['target','before','during','read'][j]);
+    append(col,'span',marks[j]+' '+labels[j]);
+    append(col,'strong',deg(n,j===3?1:2));
+    const change=values[i][3]-n;
+    const entry=[null,plan.prediction.forecasts,sense?.prediction.forecasts][j]?.[phases[i]];
+    const increment=[outcome.increments?.under_hand,outcome.increments?.on_release,outcome.increments?.over_time][i];
+    append(col,'small',j===3?(isNum(n)?(i?'変化 ':'目標差 ')+diff(increment):'未観察'):
+      isNum(n)?'差 '+diff(isNum(values[i][3])?change:null):entry?'保留':j===2&&!i?'更新前':'記録なし');
+    if(entry){
+      const band=entry.band_deg;
+      const detail=band?'参考範囲 '+deg(band[0],2)+' 〜 '+deg(band[1],2)+' ／ '+entry.specimens+' 試片':'保留　'+explain(entry.reason);
+      append($('checks'),'p',labels[j]+'　'+detail);
+    }
+  });
+  drawChart();
+  const list=views[i];
+  selectPose(list[source]?source:list[3]?3:list.findIndex(Boolean));
+}
+names.forEach((label,i)=>{
+  const button=append($('stages'),'button',label);
+  button.dataset.phase=phases[i]; button.onclick=()=>selectStage(i);
+});
+labels.forEach((label,i)=>{
+  const button=append($('poses'),'button',label);
+  button.dataset.pose=sources[i]; button.onclick=()=>selectPose(i);
+});
+
+function tableRow(id,values){
+  const tr=append($(id),'tr','');
+  values.forEach((v,i)=>append(tr,i?'td':'th',v));
+}
+const times=[...lab.fit_release_s,...lab.test_release_s];
+set($('scope'),lab.scope);
+set($('origin'),'横軸は解放からの秒数（対数目盛）。'+lab.release_origin+'を 0 秒とします。'+lab.angle);
+const series=lab.series.map(s=>{
+  tableRow('mae',[s.hold_s+' 秒',deg(s.log_mae_deg,2),deg(s.constant_1s_mae_deg,2)]);
+  return {read:[...s.early_digitized_deg,...s.later_digitized_deg],predict:s.predicted_deg};
+});
+times.forEach((t,i)=>tableRow('labTable',[t+' 秒',...series.flatMap(s=>[deg(s.read[i]),deg(s.predict[i-3])])]));
+set($('lateGap'),'解放から 10 秒後、20 秒保持した試片の曲げ角は、保持 0 秒の試片より '+deg(series[1].read[5]-series[0].read[5])+' 大きく残りました。20 秒保持した場合も、解放後 1 秒から 10 秒にかけて '+deg(series[1].read[2]-series[1].read[5])+' 開いています。');
+function drawLab(){
+  const g=$('labChart'),w=g.clientWidth;
+  if(!w)return;
+  const x=i=>46+Math.log(times[i]/times[0])/Math.log(times[5]/times[0])*(w-64);
+  const y=plot(g,series.flatMap(s=>[...s.read,...s.predict]),33,24,(w,h)=>{
+    const split=(x(2)+x(3))/2;
+    svg(g,'rect',{x:split,y:0,width:w-split,height:h,rx:8,fill:'#e6f3ee'});
+    textAt(g,(33+split)/2,16,'前半で推定');textAt(g,(split+w)/2,16,'後半で検算');
+  });
+  times.forEach((t,i)=>textAt(g,x(i),g.clientHeight-6,t+'s'));
+  series.forEach((s,j)=>{
+    const color=colors[j+2];
+    s.read.forEach((n,i)=>{
+      if(i)line(g,x(i-1),y(s.read[i-1]),x(i),y(n),color,2);
+      dot(g,x(i),y(n),4.8,color);
+    });
+    s.predict.forEach((n,i)=>{
+      if(i)line(g,x(i+2),y(s.predict[i-1]),x(i+3),y(n),color,2,'4 4');
+      dot(g,x(i+3),y(n),3.5,'white',color);
+    });
+  });
+}
+function tab(showLab){
+  $('trial').hidden=showLab;$('lab').hidden=!showLab;
+  press($('trialTab'),!showLab);press($('labTab'),showLab);
+  set($('footer'),showLab?'公表済みの平均値を使った事後検算です。試行の履歴には加えていません。':'角度は開始姿勢からの変化量です。線は記録時点を結んでいます。空欄や「—」は未記録または対象外です。');
+  if(showLab)drawLab();else{drawChart();drawPose()}
+}
+$('trialTab').onclick=()=>tab(false);
+$('labTab').onclick=()=>tab(true);
+selectStage(stage);
+tab(false);
+const observer=new ResizeObserver(()=>{drawChart();drawPose();drawLab()});
+for(const id of ['chart','pose','labChart'])observer.observe($(id));
+</script>
+</body>
+</html>

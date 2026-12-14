@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>ひと折りの観察帳</title>
+<style>
+:root{--ink:#143f40;--muted:#506763;--line:#d8dfd8;--paper:#fffefa;--mint:#e0efea;--rust:#aa4223}
+*{box-sizing:border-box;min-width:0}
+body{background:#f3f3ed;color:var(--ink);margin:0;font:14px/1.65 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic",Meiryo,sans-serif;overflow-wrap:anywhere}
+main{max-width:1120px;margin:auto;padding:24px clamp(14px,3vw,36px) 45px}
+h1,h2,h3,p,pre{margin:0}h1,h2{letter-spacing:.055em}
+h1{font:600 clamp(23px,3vw,31px)/1.4 "Hiragino Mincho ProN","Yu Mincho",serif}
+h2{font-size:19px}h3{font-size:14px;margin:18px 0 8px}
+header,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{margin-bottom:20px}header p{margin-left:auto}
+small,p,footer{font-size:13px;color:var(--muted)}
+.kicker,.num,pre,code,output,#preview{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.kicker, .num{letter-spacing:.1em;font-size:11px;font-weight:bold}
+.kicker{color:var(--rust)}
+.layout{display:grid;grid-template-columns:1.72fr 1fr;align-items:start;gap:16px}
+nav,.grid,.readings{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+nav,.third{grid-template-columns:repeat(3,minmax(0,1fr))}
+nav{gap:6px;margin-bottom:14px}
+button,input,select,textarea{font:inherit;accent-color:var(--ink);color:inherit;background:#fff;border:1px solid #b5c4be;border-radius:8px;padding:8px 10px;width:100%;min-height:44px}
+button,summary,select,label.choice{cursor:pointer}
+button,summary{font-weight:600}
+button:hover:enabled,summary:hover{background:var(--mint)}
+button.primary,button.primary:hover:enabled,nav button[aria-pressed=true],nav button[aria-pressed=true]:hover{background:var(--ink);border-color:var(--ink);color:white}
+button:disabled{cursor:default;opacity:.48}
+.num{margin-right:10px}
+:focus-visible{outline:3px solid #d77a48;outline-offset:2px}
+form,aside{border-radius:16px;border:1px solid var(--line);background:var(--paper);padding:clamp(15px,2.1vw,24px)}
+aside{position:sticky;top:12px}
+aside h2{font-size:17px}
+form>p{margin:5px 0 16px}
+label{font-weight:600;font-size:13px;display:block}
+label input,label textarea,label select{display:block;font-weight:400;margin-top:4px;font-size:15px}
+textarea{resize:vertical;line-height:1.5}
+label:has(:required)>span::after,.star{content:" *";color:var(--rust)}
+label small{font-weight:400;display:block;margin-top:4px;font-size:12px}
+.wide{grid-column:1/-1}
+.grid+.grid,.grid+details,details+.grid,summary+.grid,.hint+.grid,.signs+.grid{margin-top:14px}
+details,footer{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
+details p{margin:8px 0}
+.hint{border-radius:8px;background:#edf4ef;padding:10px 12px;margin-top:12px;color:var(--ink)}
+.choice{display:flex;align-items:center;gap:8px;min-height:44px}
+.choice input{width:17px;height:17px;min-height:0;flex:none;margin:0}
+.signs{display:flex;gap:7px;flex-wrap:wrap}
+.signs label{padding:5px 10px;border:1px solid var(--line);border-radius:8px;font-weight:500;background:white}
+.signs label:has(:checked){background:var(--mint);border-color:#43887b}
+.warn,.warn label{color:var(--rust)}
+[hidden],:empty.warn{display:none!important}
+.readings{grid-template-columns:repeat(4,minmax(0,1fr));text-align:center;gap:0;background:var(--mint);border-radius:9px;padding:12px 2px;margin:14px 0}
+.readings div+div{border-left:1px solid #c0d6ce}
+output{display:block;font-size:16px;font-weight:600}
+.row{gap:8px;margin:10px 0}.row button{flex:1}
+#download{flex:1.6}
+pre{background:#eef0eb;font-size:13px;padding:12px;white-space:pre-wrap;word-break:break-word;border-radius:8px;margin:8px 0}
+#preview{font-size:13px;height:200px;margin-top:10px;white-space:pre}
+#feedback{font-weight:600;color:var(--ink)}
+#feedback:empty{display:none}
+#feedback.error{color:var(--rust)}
+@media(max-width:830px){
+  .layout{grid-template-columns:1fr}aside{position:static}
+  header p{width:100%}header{gap:8px;margin-bottom:14px}main{padding-top:14px}
+  label input,label select,label textarea{font-size:16px}
+}
+@media(max-width:530px){
+  nav button{padding:6px 2px;font-size:13px}.num{display:block;margin:0}
+  .grid:not(.third){grid-template-columns:1fr}.third{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .grid{gap:10px}.readings small{font-size:12px}
+}
+@media(max-height:710px){aside{position:static}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <svg width="49" height="49" viewBox="0 0 50 50" aria-hidden="true">
+    <path d="M4 40 14 10 46 5 35 35Z" fill="#d0e7df" stroke="#19625b"/>
+    <path d="M4 40 27 18 35 35Z" fill="#176059"/>
+    <path d="M4 40 46 5 35 35Z" fill="#fffefa" stroke="#176059"/>
+    <path d="m20 27 15 8" stroke="#b24722" stroke-width="1.6" stroke-dasharray="3 2"/>
+    <circle cx="20" cy="27" r="3" fill="#b24722"/>
+  </svg>
+  <div><div class="kicker">ORIGAMI &nbsp; / &nbsp; TOUCH &nbsp; 12</div><h1>ひと折りの観察帳</h1></div>
+  <p>一枚の紙で、一つの動きを追います。<br>外部送信・自動保存なし。各段階で書き出してください。</p>
+</header>
+<noscript>この用紙の入力と書き出しには JavaScript が必要です。</noscript>
+<nav aria-label="観察の段階">
+  <button id="tab-plan" aria-pressed="true"><span class="num">01</span>折る前</button>
+  <button id="tab-sense" aria-pressed="false"><span class="num">02</span>押さえたまま</button>
+  <button id="tab-result" aria-pressed="false"><span class="num">03</span>離した後</button>
+</nav>
+<div class="layout">
+  <div>
+    <form id="plan" autocomplete="off">
+      <h2>どこを、どう動かす？</h2>
+      <p>折る前に目印と止めどころを決めます。<span class="star">＊</span>は必須。分からない条件は空欄のままにします。</p>
+      <div id="identity" class="grid"></div>
+      <div id="aim" class="grid"></div>
+      <div id="geometry" class="grid third"></div>
+      <p class="hint">開始姿勢から予定方向へ回す量を正の値で記入します。分解能は、その測り方で見分けられる最小の角度差です。</p>
+      <div id="hands" class="grid"></div>
+      <details id="conditions">
+        <summary>紙厚・接触面・折り履歴・測定手順</summary>
+        <p>過去の紙と比べるには、初期角と支え、ここにある隙間・補足以外の条件も必要です。同じ手順や面には同じ呼び名を使います。</p>
+        <div id="material" class="grid"></div>
+        <div id="dimensions" class="grid third"></div>
+        <div id="method" class="grid"></div>
+        <p>摩擦の条件は紙の表裏、相手の面、直前の滑り方向で記録します。紙厚やずれ量から摩擦係数を推定しません。</p>
+      </details>
+      <details>
+        <summary>離す前に記録できないとき</summary>
+        <label class="choice"><input id="pause" type="checkbox" checked>保持中に sense を実行する</label>
+        <p>操作で保持時間が延びる場合はチェックを外し、計画から結果へ進みます。後で読み取れた保持角は結果に記入できます。</p>
+      </details>
+    </form>
+    <form id="sense" autocomplete="off" hidden>
+      <h2>最初に何が変わった？</h2>
+      <p>手を離す前、映像ならその先を見る前に記録します。止めた位置と変化が始まった位置を分けます。</p>
+      <div id="during" class="grid"></div>
+      <div id="sense-signs"></div>
+      <div id="pause-note" class="grid"></div>
+      <p class="hint">手がふさがるときは記録者に頼むか、保持中の記録を省略します。記録のために押し続けないでください。</p>
+    </form>
+    <form id="result" autocomplete="off" hidden>
+      <h2>手を離すと、何が残った？</h2>
+      <p>同じ目印を同じ向きから読みます。中止したら、最後に確認できたところまでを記録します。</p>
+      <div id="end" class="grid"></div>
+      <div id="after" class="grid"></div>
+      <div id="result-signs"></div>
+      <div id="outcome" class="grid"></div>
+      <details>
+        <summary>条件のずれ・予想外の形と使い道</summary>
+        <p>途中で支えや視点が変わった場合はここに記録します。予想外の形と転用の判断は一緒に残します。</p>
+        <div id="other" class="grid"></div>
+      </details>
+    </form>
+  </div>
+  <aside aria-label="書き出し">
+    <div class="kicker" id="trial">試行 ID 未入力</div>
+    <h2 id="file">plan.json</h2>
+    <div class="readings">
+      <div><small>予定</small><output id="target"></output></div>
+      <div><small>保持</small><output id="held"></output></div>
+      <div><small>直後</small><output id="release"></output></div>
+      <div><small id="when">静置後</small><output id="later"></output></div>
+    </div>
+    <p>観測角はすべて開始時を 0° とします。予定方向は＋、逆方向は−。範囲は −180° から 180°。読めない角度は空欄にします。</p>
+    <p class="warn" id="warning" role="alert"></p>
+    <div class="row"><button id="download" class="primary">JSON を保存</button><button id="copy">コピー</button></div>
+    <p id="feedback" role="status"></p>
+    <details id="inspect">
+      <summary>入力 JSON を確認</summary>
+      <textarea id="preview" aria-label="入力 JSON" readonly spellcheck="false"></textarea>
+    </details>
+    <h3 id="timing"></h3>
+    <pre id="command"></pre>
+    <p id="proof"></p>
+    <p class="hint">この画面で作るのは入力ファイルです。各段階で非公開の作業フォルダに入力を置き、上のコマンドを実行すると記録と予測が確定します。確定後に画面を直しても記録は変わりません。</p>
+    <button id="advance" style="margin-top:12px"></button>
+  </aside>
+</div>
+<footer>観察メモや試行記録は公開ライブラリに入れないでください。確定した記録は <code>touch-memory/試行ID/</code> に残ります。入力ファイルはこの中に置かず、次の試行には新しい ID を使います。傷みや別の筋が出そうなら止め、無理に戻さないでください。</footer>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const value = id => $(id).value.trim();
+const stages = ["plan","sense","result"];
+let stage = "plan";
+
+// Each generated control uses its JSON key, except where two phases share a key.
+function field(group,id,title,kind="text",hint="",required=false){
+  const label=document.createElement("label");
+  const caption=document.createElement("span");
+  caption.textContent=title;
+  label.append(caption);
+  const input=document.createElement(typeof kind==="object"?"select":kind==="area"?"textarea":"input");
+  if(typeof kind==="object"){
+    input.add(new Option(required?"選択してください":"未確認",""));
+    for(const [key,name] of Object.entries(kind)) input.add(new Option(name,key));
+  }else if(kind==="area"){
+    label.className="wide";
+    input.rows=2;
+  }else if(kind==="number"){
+    input.type="number";
+    input.step="any";
+    if(id.endsWith("_deg")){
+      input.min=["turn_deg","resolution_deg"].includes(id)?0:-180;
+      input.max=180;
+    }else if(id!=="offset_mm"){
+      input.min=id==="layers"?1:0;
+      input.max=99999999.99999999;
+      if(["layers","passes"].includes(id)) input.step=1;
+    }
+  }
+  input.id=id;
+  input.required=required;
+  label.append(input);
+  if(hint){
+    const note=document.createElement("small");
+    note.textContent=hint;
+    label.append(note);
+  }
+  $(group).append(label);
+  return input;
+}
+const required=(group,id,title,kind="text",hint="")=>field(group,id,title,kind,hint,true);
+required("identity","id","試行 ID","text","半角英数字から始め、英数字・ハイフン・下線で80字以内").pattern="[a-zA-Z0-9][a-zA-Z0-9_\\-]{0,79}";
+required("identity","specimen","紙の個体 ID","text","同じ紙を再び使うときは同じ ID");
+required("identity","basis","観察方法",{paper:"実紙を折る",visual:"写真・映像を見る"});
+required("identity","policy","題材",{free:"自由に探す",fixed:"指定の題材を守る"});
+field("identity","observer","折り手の仮名","text","触感を残す場合は計画時に記入");
+required("identity","resolution_deg","分解能（°）","number");
+required("aim","brief","形や動きの狙い","area");
+required("aim","watch","追う目印と見る向き","area","どの折り線の両側を追うか、基準にする点も書きます。");
+required("aim","stop","中止する条件","area");
+required("geometry","turn_deg","予定回転量（°）","number");
+field("geometry","start_deg","初期角（°）","number","平らな状態から");
+field("geometry","hold_s","保持時間（秒）","number");
+field("hands","support","支える位置・面");
+field("hands","grip","送る指の当て方");
+field("material","stock","紙の種類");
+field("material","grain","折り線に対する紙目");
+field("material","surface","紙の表裏・表面加工");
+field("material","contact","接触面・滑り方向");
+field("material","crease","今回の折り方",{new:"新しい筋",refold:"同じ向きに再度折る",reverse:"逆向きに折る",open:"開く"});
+field("material","passes","この筋を使った回数","number","今回を除く");
+for(const [id,title] of Object.entries({thickness_mm:"一枚の厚さ（mm）",layers:"重なる枚数",gap_mm:"隙間（mm）",width_mm:"曲げる幅（mm）",arm_mm:"軸から指（mm）",read_s:"解放後の読取（秒）"}))
+  field("dimensions",id,title,"number");
+field("method","structure","動く部分の構造");
+field("method","protocol","測定手順の名称・版");
+field("method","notes","手順・摩擦条件の補足","area","角度の読み方、解放の基準、湿度や直前の接触履歴など");
+field("during","held_deg","押さえている角度（°）","number");
+field("during","onset_deg","変化が始まった角度（°）","number");
+field("pause-note","location","変化した場所");
+required("pause-note","sense-observation","保持中の観察","area","指に感じたことと、見えた動きを分けて書きます。");
+required("end","status","試行の状態",{complete:"完了",stopped:"中止",off_axis:"予定の軸を外れた",unmeasured:"角度を測れなかった"});
+required("end","effect","狙いへの効果",{improved:"改善",unchanged:"変化なし",worse:"悪化",mixed:"一長一短",unknown:"未判定"});
+field("after","result-held_deg","保持中の角度（°）","number");
+field("after","release_deg","離した直後（°）","number");
+field("after","later_deg","静置後（°）","number");
+field("after","offset_mm","軸からのずれ（mm）","number");
+required("outcome","result-observation","離した後の観察、または中止位置","area");
+required("outcome","source","記録の出所・時点","area","観察メモの識別名や、映像の該当時刻など");
+required("outcome","next","次に一つ変えるなら","area");
+field("other","confound","比較を妨げた条件","area");
+field("other","unexpected","予想外の変化","area");
+field("other","reuse","別の使い道・採らない理由","area");
+
+const seen={stall:"途中で縁が止まる",drift:"目印が横にそれる",bulge:"一部が膨らむ",lag:"動き出しが遅い",coupled:"離れた所も動く",old_line:"元の筋で曲がる",rebound:"離すと開く"};
+const felt={resistance:"抵抗が増す",slip:"指にずれを感じる",snap:"急に力が抜ける"};
+function signGroup(phase,title,items){
+  const section=document.createElement("section");
+  const heading=document.createElement("h3");
+  heading.textContent=title;
+  const buttons=document.createElement("div");
+  buttons.className="signs";
+  for(const [key,caption] of Object.entries(items)){
+    if(phase==="sense"&&key==="rebound") continue;
+    const label=document.createElement("label");
+    label.className="choice"+(key==="unsafe"?" warn":"");
+    const input=document.createElement("input");
+    input.type="checkbox";
+    input.id=phase+"-"+key;
+    input.name=phase+"-signs";
+    input.value=key;
+    label.append(input,caption);
+    buttons.append(label);
+  }
+  section.append(heading,buttons);
+  $(phase+"-signs").append(section);
+  return section;
+}
+for(const phase of ["sense","result"]){
+  signGroup(phase,"気づいた変化を一つ以上 ＊",{...seen,unsafe:"傷み・条件違反のおそれ",unknown:"判読できない"});
+  signGroup(phase,"折り手が指で感じたこと（実紙のみ）",felt).id=phase+"-touch";
+}
+const inputs=(container,selector)=>Array.from($(container).querySelectorAll(selector));
+const signs=phase=>inputs(phase,"input[type=checkbox]:checked:not(:disabled)").map(box=>box.value);
+const num=id=>value(id)===""?null:Number(value(id));
+const paused=()=>$("pause").checked;
+const currentHold=()=>paused()?"held_deg":"result-held_deg";
+function payload(){
+  const data={};
+  if(stage==="plan") data.context={};
+  if(stage==="result"||stage==="sense") data.signs=signs(stage);
+  const top=["id","specimen","basis","policy","observer","resolution_deg","brief","watch","stop","notes"];
+  for(const input of inputs(stage,"input:not([type=checkbox]),textarea,select")){
+    if(input.disabled) continue;
+    const id=input.id;
+    const key=id.replace(/^(sense|result)-/,"");
+    const context=stage==="plan"&&!top.includes(key);
+    const item=input.type==="number"?num(id):value(id)||null;
+    if(context) data.context[key]=item;
+    else if(item!==null||key==="held_deg") data[key]=item;
+  }
+  return JSON.stringify(data,null,2)+"\n";
+}
+const cmd={plan:"plan touch-memory plan.json",sense:"sense touch-memory/ID sense.json --file hold-note.txt",result:"finish touch-memory/ID result.json --file release-note.txt"};
+const timing={plan:"折り始める前に計画を確定",sense:"離す前に保持時の記録を確定",result:"観察を終えて結果を確定"};
+function render(){
+  $("feedback").textContent="";
+  $("tab-sense").disabled=!paused();
+  $("advance").hidden=stage==="result";
+  $("advance").textContent=stage==="plan"&&paused()?"計画の確定後、保持中の記録へ →":"確定後、結果の記録へ →";
+  $("result-held_deg").disabled=paused();
+  $("result-held_deg").parentElement.hidden=paused();
+  const allow=value("basis")==="paper";
+  for(const phase of ["sense","result"]){
+    $(phase+"-touch").hidden=!allow;
+    for(const box of inputs(phase+"-touch","input")){
+      box.disabled=!allow;
+      if(!allow) box.checked=false;
+    }
+  }
+  const id=value("id");
+  $("trial").textContent=id||"試行 ID 未入力";
+  $("file").textContent=stage+".json";
+  for(const [name,key] of Object.entries({target:"turn_deg",held:currentHold(),release:"release_deg",later:"later_deg"})){
+    const angle=num(key);
+    $(name).textContent=angle===null?"—":angle+"°";
+  }
+  const when=value("read_s")?value("read_s")+" 秒後":"静置後";
+  $("when").textContent=when;
+  $("later_deg").parentElement.firstChild.textContent=when+"（°）";
+  const danger=(paused()&&$("sense-unsafe").checked)||$("result-unsafe").checked;
+  $("warning").textContent=danger?"同じ紙での操作を中止し、状態と止めた位置を記録してください。":"";
+  $("timing").textContent=timing[stage];
+  $("command").textContent='python3 "$SKILL/scripts/touch.py" '+cmd[stage].replace("/ID ","/"+(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$/.test(id)?id:"試行ID")+" ");
+  $("proof").textContent=stage==="plan"?"SKILL にスキル本体の絶対パスを設定し、非公開の作業フォルダで実行してください。":
+    "この段階の実際の観察メモを "+(stage==="sense"?"hold-note.txt":"release-note.txt")+" に保存します。写真・測定記録なら --file の後をそのファイル名に替えます。空のファイルは使えません。";
+  $("preview").value=payload();
+}
+function show(next){
+  stage=next;
+  for(const name of stages){
+    $(name).hidden=name!==stage;
+    $("tab-"+name).setAttribute("aria-pressed",String(name===stage));
+  }
+  render();
+}
+for(const name of stages){
+  $("tab-"+name).onclick=()=>show(name);
+  $(name).onsubmit=event=>event.preventDefault();
+  $(name).oninput=event=>{
+    const box=event.target;
+    if(box.type==="checkbox"&&box.checked&&name!=="plan"){
+      for(const sibling of inputs(name,"input:checked")){
+        if(sibling!==box&&(box.value==="unknown"||sibling.value==="unknown")) sibling.checked=false;
+      }
+    }
+    render();
+  };
+}
+$("advance").onclick=()=>{
+  const next=stage==="plan"&&paused()?"sense":"result";
+  show(next);
+  $("tab-"+next).focus({preventScroll:true});
+  document.querySelector("nav").scrollIntoView({block:"start"});
+};
+function feedback(message,error=false){
+  $("feedback").className=error?"error":"";
+  $("feedback").textContent=message;
+}
+function validate(){
+  function fail(control,message){
+    const form=control.closest("form");
+    const phase=form.getAttribute("id");
+    if(phase!==stage) show(phase);
+    const details=control.closest("details");
+    if(details) details.open=true;
+    feedback(message,true);
+    control.focus();
+    control.setCustomValidity(message);
+    control.reportValidity();
+    control.setCustomValidity("");
+    return false;
+  }
+  for(const phase of stages){
+    if(phase==="sense"&&!paused()) continue;
+    for(const input of inputs(phase,"input:not([type=checkbox]),textarea,select")){
+      if(input.disabled) continue;
+      const id=input.id;
+      if(!input.validity.valid) return fail(input,id==="id"?"試行 ID は先頭を英数字とし、半角英数字・下線・ハイフンで80字以内にします。":input.validationMessage);
+      if(input.required&&!value(id)) return fail(input,"この項目を入力してください。");
+      if(["stock","protocol","structure","support","grain","surface","contact","grip"].includes(id)&&["?","不明","unknown","未確認"].includes(value(id).toLowerCase()))
+        return fail(input,"分からない条件は空欄にしてください。");
+      if(["turn_deg","resolution_deg"].includes(id)&&num(id)<=0)
+        return fail(input,"0° を超え 180° 以下の値を入れてください。");
+      if(["arm_mm","width_mm","thickness_mm","read_s"].includes(id)&&value(id)&&num(id)<=1e-8)
+        return fail(input,"0.00000001 を超える値を入力するか、未測定なら空欄にしてください。");
+    }
+    if(phase==="plan"){
+      if(value("crease")==="new"&&num("passes")>0) return fail($("passes"),"新しい筋の過去の回数は 0 か空欄にします。");
+    }else{
+      const choices=signs(phase);
+      if(!choices.length) return fail($(phase+"-stall"),"兆候を選んでください。判読できない場合はその項目だけを選びます。");
+      if(choices.some(key=>Object.hasOwn(felt,key))&&!value("observer")) return fail($("observer"),"触感の記録には計画時に折り手の仮名が必要です。確定済みの計画は変更できません。");
+    }
+    if(phase===stage) break;
+  }
+  if(stage==="result"){
+    if(value("status")==="complete"&&[currentHold(),"release_deg","later_deg"].every(id=>num(id)===null))
+      return fail($("status"),"角度を一つ以上記録するか、測れなかったことを選択します。");
+    if(Boolean(value("unexpected"))!==Boolean(value("reuse")))
+      return fail($(value("unexpected")?"reuse":"unexpected"),"予想外の変化と使い道の両方を記録してください。");
+  }
+  return true;
+}
+$("download").onclick=()=>{
+  if(!validate()) return;
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(new Blob([payload()],{type:"application/json"}));
+  link.download=stage+".json";
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+  feedback(link.download+" の保存先とファイル名を確認し、下のコマンドを実行してください。");
+};
+$("copy").onclick=async()=>{
+  if(!validate()) return;
+  try{
+    await navigator.clipboard.writeText(payload());
+    feedback("JSON をコピーしました。");
+  }catch{
+    $("inspect").open=true;
+    $("preview").focus();
+    $("preview").select();
+    feedback("選択中の JSON を手動でコピーしてください。");
+  }
+};
+render();
+</script>
+</body>
+</html>

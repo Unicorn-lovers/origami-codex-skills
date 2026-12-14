@@ -2,6 +2,21 @@
 
 [origami-crease-pattern-generator](skills/origami-crease-pattern-generator/SKILL.md) は、題材を選ぶところから、折り途中の診断、紙面配分、展開図の編集、折り上がりの検証までを扱う Codex Skill です。紙の状態だけを相談することもできます。
 
+## v12　手応えと予測のずれから学ぶ
+
+「4層の耳を入れると指先が滑る。どこで止まるのかを見分けて、隙間を残す表現も考えたい」と相談できます。どの指がどの面を支え、どの紙端が先に動くかを手掛かりに、[競合する原因と小試験](skills/origami-crease-pattern-generator/references/touch-probes.md) を選びます。
+
+[ひと折りの観察帳](skills/origami-crease-pattern-generator/assets/templates/touch-sheet.html) はローカルで開く入力フォームです。[試行帳の使い方](skills/origami-crease-pattern-generator/references/touch.md) に従い、折る前の予測、保持中の観察、離した後の結果を分けて保存します。過去の誤差から補正を推定し、未経験の組み合わせや矛盾では数値を保留します。[学習と検算の条件](skills/origami-crease-pattern-generator/references/touch-learning.md)、[作家が素材に応じて設計を変えた例](skills/origami-crease-pattern-generator/references/touch-evidence.md)、[公開実験の計算例](skills/origami-crease-pattern-generator/references/touch-lab.md) を収録しています。
+
+```bash
+cd skills/origami-crease-pattern-generator
+python3 -m pip install -r requirements-creative.txt
+python3 scripts/touch_probe.py slip stall --policy fixed
+python3 scripts/touch_demo.py work/touch-demo
+```
+
+`work/touch-demo/review.html` で、角度の予測・途中の兆候・結果・輪郭を比較できます。`branch/gallery.html` は指を離して開いた姿勢から発想を続けた例です。試行データは合成で、別画面の白板紙の公表値とは分けています。紙厚や摩擦の力学シミュレーション、実紙による有効性の検証は行っていません。
+
 ## v11　折り途中の形から題材を発見する
 
 「何を作るかは決めずに、折る途中でしか見えない形を拾って。別の見方をすると次の一手も変わるか、同じ紙から試して」と頼めます。題材を固定したいときはそのまま伝えてください。
