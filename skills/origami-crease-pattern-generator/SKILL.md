@@ -1,18 +1,26 @@
 ---
 name: origami-crease-pattern-generator
-description: 創作折り紙の題材選び、展開図（CP/FOLD）の生成・編集・検証、折り途中の違和感や紙の抵抗の診断、余り紙の転用、局所変更の影響予測、紙面配分、造形・折順・実紙の試行記録に使う。Oriedita、DEFOX、基本形、反復構造、ドット絵にも対応。
+description: 創作折り紙の自由創作、題材未定の紙遊び、変形からの発想・複数の未来の比較・見立て直し、展開図（CP/FOLD）の生成・編集・検証、折り途中の違和感や紙の抵抗の診断、余り紙の転用、局所変更の影響予測、紙面配分、造形・折順・実紙の試行記録に使う。Oriedita、DEFOX、基本形、反復構造、ドット絵にも対応。
 ---
 
-# 創作折り紙の設計と試作 v10
+# 創作折り紙の設計と試作 v11
 
-紙の状態から次に何を試すかを決める。既定は正方形一枚、切断・糊なし。用紙、枚数、題材、必須部位、編集可能な範囲は依頼を優先する。保存済みの原作、ユーザーの未保存作業、採用済みの候補を保つ。紙に触れていないときは触感を、映っていないときは裏側を、語られていないときは作者の意図を断定しない。
+紙の変化を見て、次に何を試すか、何を残す価値があるかを決める。既定は正方形一枚、切断・糊なし。用紙、枚数、題材、必須部位、編集可能な範囲は依頼を優先する。保存済みの原作、ユーザーの未保存作業、採用済みの候補を保つ。紙に触れていないときは触感を、映っていないときは裏側を、語られていないときは作者の意図を断定しない。
 
 ## 依頼に合う入口
 
-- **折り途中の相談・写真や動画・違和感の原因・発想だけ**なら [直感の使い方](references/intuition-integration.md) から必要な試験を選ぶ。今分かること、競合する読み、次に一か所だけ変える操作、どこを見れば選び直せるかを返す。CP の作成やアプリの操作は求められた範囲に限る。
-- **自由創作・未知の題材**では、先に主役となる輪郭・面・動作、似た別の題材、視点、紙の制約を決める。形から題材を発見する依頼なら、接続・空間・表裏から複数の読みを作ってから絞る。[設計と試作](references/intuition-integration.md) と下の設計規約を使う。既存作品の改造を前提にしない。
+- **何に見えるか、何が作れそうか、自由創作、偶然の変形、別の展開を見たい**ときは [紙の変形から発想する](references/discovery.md) を使う。題材なしで始めてよい。下の「形から発想する」を先に行う。
+- **折り途中の相談・写真や動画・違和感の原因**には [診断と試験](references/intuition-integration.md) を使う。現状、競合する読み、一か所だけ変える操作、選び直せる観察点を返す。未知の層は仮説のまま保つ。
+- **指定された未知の題材**では、残す輪郭・面・動作、取り違えそうな対象、視点、紙の制約を決める。変形から新しい表現を探すときも題材は固定し、別題材の案は分ける。
 - **指定 CP の編集、既知基本形、ドット絵、反復・ユニット、個人ライブラリ、バッチ、DEFOX、紙厚**は [専用の設計・検証経路](references/legacy-SKILL.md) へ。8×8・16×16 の指定ビットマップは dotfold を優先。手元の原図の利用を求められた場合は出典と改変箇所を確認する。指定図の読み取り専用検証では形を変えない。
 - **作家の制作過程の採取**は [作家の報告](references/intuition-human.md) と [実演の観察](intuition-v8/references/observation.md) へ。発言、直接見た動作、解釈、計算、実紙の追試を分離する。参照作品を新作として転用しない。
+
+## 形から発想する
+
+1. ユーザーの必須条件と自分で置いた仮目標を分ける。始点を保存。折り切った姿、途中で止めた姿、開き直した姿をできる範囲で比べる。立った面に隣接する余り、囲まれた背景、支えや向きを変えた時だけ現れる差を見る。まだ題材名を付けない。
+2. [探索の手引き](references/discovery.md) に従い、面と姿勢の対応を置けるなら `scripts/discovery.py explore` → `study` で複数の先を調べる。写真しかなければ映った点に戻れる小試験を作る。自由な発想を求められたら、既存作品の検索より先に自分で見立てを作る。
+3. 同じ形に、次に守る部分が異なる二つの意味を与える。片方を崩す観察を先に決め、自由創作なら `follow` でその意味から次の操作を作り直す。旧案、変更案、何もしない案を比較。別角度・別の支えで崩れれば、仮目標か折り方を見直して再試行する。意味の提案は Codex が担当する。計算値から人の印象を断定しない。
+4. 何を見つけ、どこで選択が分かれ、何を諦め、何が未確認かを伝える。着想だけの依頼では原図やアプリを変更しない。採用した形を作品にする依頼では、特徴と紙上の位置を定めて下の設計規約へ進む。
 
 ## 一手を決める
 
@@ -34,7 +42,7 @@ python3 scripts/creative_intuition.py T01 --only card
 |折り線の位置や角度でどこまで動くか|[目印の予測](references/intuition-motion.md) の `scripts/intuition_motion.py`。動く束と軸の仮定を明示し、目標以外の点も監視。|
 |次回に試行を生かす|[試行記録](references/intuition-memory.md) の `scripts/intuition_memory.py plan` で先に予測を固定し、実施後だけ `finish`。素材が違う成功と今回の失敗を合算しない。|
 
-1. 目標と変えてはいけない点を決める。現状の CP、面・材質点、折り段階、紙、視点、観測の根拠を対応させる。見えない層や不明な量は null。元の状態へ戻れる場所を残す。
+1. 目標があれば記し、変えてはいけない点を決める。現状の CP、面・材質点、折り段階、紙、視点、観測の根拠を対応させる。見えない層や不明な量は null。元の状態へ戻れる場所を残す。
 2. 原因 A と B で異なる結果が見える小試験を選ぶ。支える点、動かす束、方向、動き出し、遠い部位への影響、中止条件を操作前に決める。主変数を一つにする。予想外の形は現状を保存し、転用案を別に残す。指定題材は変更しない。
 3. 操作後に同じ尺度で比較し、予測への支持と造形の改善を別々に記録する。両方、どちらでもない、不明も許す。未実施は not_run。改善しない同じ手を繰り返さず、保持・折順・層順・面配分・基本形のうち差を説明できる段へ戻る。
 
@@ -50,7 +58,7 @@ MCP 接続時の新規創作・変更は [Oriedita の直接編集](references/o
 
 ## Creative design route (v5, mandatory for novel original subjects)
 
-Read [creative design principles](references/creative-design-principles.md), [method selection](references/design-method-selection.md), and [quickstart](references/creative-design-quickstart.md). For novel original subjects, define target features, surfaces, relative dimensions, topology and pose **before** selecting a design route or editing any crease. Do not default to searching for a derivative of an existing subject. Compare applicable methods; known-base adaptation is one valid option, not a prerequisite. The user-supplied CP, pixel-art, modular, repeating-structure, and explicit edit routes remain unchanged.
+Read [creative design principles](references/creative-design-principles.md), [method selection](references/design-method-selection.md), and [quickstart](references/creative-design-quickstart.md). Exploratory readings of temporary states may precede the choice of subject. For an original subject selected for construction, define target features, surfaces, relative dimensions, topology and pose **before** selecting a design route or editing any crease. Do not default to searching for a derivative of an existing subject. Compare applicable methods; known-base adaptation is one valid option, not a prerequisite. The user-supplied CP, pixel-art, modular, repeating-structure, and explicit edit routes remain unchanged.
 
 For multi-flap tree-type subjects, prepare `assets/templates/creative-design-spec.json`, run `scripts/creative_design.py`, and compare meaningful allocations. Treat the metric layout as a necessary condition only: rivers, surfaces, width, actual molecules and crease generation are separate. See [tree theory](references/tree-theory.md), [circle/river](references/circle-river-packing.md), [box pleating](references/box-pleating.md), [22.5-degree design](references/22-5-degree-design.md) and [molecule construction](references/molecule-construction.md). Run `creative_river_regions.py` on selected layouts, then `creative_cp_engine.py construct` to produce actual candidate CPs via supported radial molecules, crossed accordions, or a configured external solver. Compare construction evidence and feature mapping; unsupported topology remains unresolved. Never claim that grid seeds or circle diagrams are a CP.
 

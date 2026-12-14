@@ -1,0 +1,26 @@
+{
+  "source": {
+    "square": 100
+  },
+  "policy": "free",
+  "brief": "一辺100 mmの紙を二つ折りにして、面の重なりを一枚分の半分に近づける。途中で別の使い道を探してよい。",
+  "seek": {
+    "contact": 0.5
+  },
+  "pins": [
+    {
+      "point": [
+        0,
+        0
+      ],
+      "tolerance": 0.001
+    }
+  ],
+  "budget": {
+    "seed": 23,
+    "depth": 2,
+    "width": 3,
+    "moves": 23,
+    "samples": 6
+  }
+}

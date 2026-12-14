@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>折りの観察室</title>
+<style>
+:root{--ink:#153d40;--sub:#526965;--muted:#6a7774;--line:#dce2db;--accent:#bd502e;--paper:#fffefa;--aqua:#d6ebe5}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:#f3f3ed;font:14px/1.7 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic",Meiryo,sans-serif;letter-spacing:.015em;overflow-wrap:anywhere}
+main{max-width:1380px;margin:auto;padding:0 clamp(14px,3vw,46px) 40px}
+header,.row,.bar,.group,.trail{display:flex;align-items:center;gap:10px}
+header{padding:24px 0 19px;gap:13px;flex-wrap:wrap}
+header svg{width:48px;height:48px}
+h1,h2,h3,p,ul{margin:0}
+h1{font:600 clamp(22px,2vw,30px)/1.28 "Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.08em}
+h2{font-size:16px;letter-spacing:.05em}h3{font-size:14px}
+.eyebrow,.id,.number,output{font:600 12px/1.6 ui-monospace,SFMono-Regular,monospace;font-variant-numeric:tabular-nums}
+.eyebrow{font-size:10px;letter-spacing:.18em;color:var(--sub)}
+.meta{margin-left:auto;display:flex;align-items:center;gap:14px}
+#policy,.id{border-radius:6px;padding:3px 9px;background:var(--aqua);white-space:nowrap}
+#brief{padding:1px 0 16px;font-size:15px}
+#brief:empty,.empty:empty,[hidden]{display:none!important}
+.layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(304px,1fr);gap:18px;align-items:start}
+section,aside,.card,.stack{min-width:0}
+.stack{display:grid;gap:16px}
+.card{background:var(--paper);border:1px solid #dce1d8;border-radius:18px;padding:19px;box-shadow:0 2px 4px #1c3c3504}
+.group,.bar{justify-content:space-between;flex-wrap:wrap}
+.group{margin-bottom:12px}
+small,.small,footer{font-size:12px;color:var(--sub);line-height:1.65}
+button,select,input{font:inherit;color:inherit;accent-color:var(--ink)}
+button,select{border:1px solid var(--line);background:var(--paper);border-radius:9px;padding:6px 11px;font-size:13px;cursor:pointer;transition:background .14s,border-color .14s}
+button:hover:enabled,select:hover:enabled{border-color:#62928a;background:#e9f3ee}
+button:disabled,select:disabled{opacity:.55;cursor:default}
+button:focus-visible,summary:focus-visible,select:focus-visible,canvas:focus-visible,input:focus-visible{outline:3px solid #e89156;outline-offset:2px}
+button.active,button.active:hover:enabled,#play,#play:hover:enabled{color:white;background:var(--ink);border-color:var(--ink)}
+#play{min-width:78px}
+.stage{padding:0;overflow:hidden}
+.stage .bar{padding:13px 16px;border-bottom:1px solid var(--line)}
+.views{display:flex;flex-wrap:wrap;gap:3px;padding:3px;border-radius:10px;background:#eef2ec}
+.views button{background:transparent;border:0;padding:6px 10px;border-radius:7px;font-size:12px}
+.views button.active{background:var(--ink);color:white}
+#viewport{position:relative;isolation:isolate;background:radial-gradient(circle,#365d5d20 .8px,transparent .9px) 50% 50% / 18px 18px,linear-gradient(135deg,#fffef9,#edf4ef)}
+canvas{width:100%;display:block}
+#model{height:clamp(310px,44vh,550px);touch-action:none;cursor:grab}
+#model:active{cursor:grabbing}
+#orbitHint,#status{position:absolute;background:#fffefaec;border-radius:7px;padding:5px 9px;pointer-events:none;font-size:12px;bottom:10px;left:12px;color:var(--sub)}
+#status{bottom:auto;top:10px;color:var(--accent)}
+.controls{padding:13px 18px 14px;border-top:1px solid var(--line)}
+#openSpan{margin-top:8px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+#progress{min-width:56px;width:100%;flex:1;cursor:pointer}
+#angle{white-space:nowrap;min-width:83px;text-align:right}
+.legend{margin-top:10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--sub)}
+.dot{display:inline-block;border-radius:50%;width:9px;height:9px;background:#438b86;margin-right:5px}
+.dot.hot{background:#db8559}
+#markers{margin-left:auto;display:flex;align-items:center;gap:4px;color:var(--ink);font-weight:600;cursor:pointer}
+.note{font-size:12px;color:var(--sub);line-height:1.65;margin-top:7px}
+#rivals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.preview{text-align:left;background:#f7f9f5;padding:11px;border-radius:12px;min-width:0}
+.preview canvas{height:clamp(84px,11vw,135px)}
+.preview.chosen,.mini.chosen{background:#edf6f1;border-color:#2b746f;box-shadow:inset 0 0 0 1px #2b746f}
+.preview b{font-size:13px}
+#comparison .note{margin-top:12px}
+#crease{height:154px;flex:0 0 49%;max-width:49%;background:#f3f5ef;border-radius:12px}
+#materialInfo{flex:1;min-width:0}
+#materialInfo b{display:block;margin-bottom:5px}
+#cues{display:grid;gap:6px;margin:10px 0 0}
+.cue{display:block;width:100%;text-align:left;line-height:1.65;border:1px solid transparent;border-radius:8px;padding:7px 9px;background:#f4f6f2}
+.cue span{color:#3b6d68;display:block;font-size:11px;font-weight:600}
+.cue.chosen{background:#e3f2ec;border-color:#659f94}
+#proposal{border-left:3px solid #d68658;padding:0 0 0 12px;margin-top:15px}
+#proposal p{font-size:13px}
+.trail,.scroll{display:flex;gap:7px;overflow-x:auto;padding:3px 1px 8px;scrollbar-width:thin}
+.trail{flex-wrap:wrap}.trail button{white-space:nowrap}
+#next{max-width:100%;width:100%;margin-top:4px}
+.mini{flex:0 0 99px;padding:5px 8px}
+.mini canvas{height:68px}
+summary{cursor:pointer;font-weight:600}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:12px}
+td,th{text-align:right;padding:7px 2px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+#reading p{margin:8px 0}
+#reading ol{padding-left:24px}
+footer{padding:18px 2px}
+@media(max-width:870px){
+.layout{grid-template-columns:1fr}.card{padding:15px}.stage{padding:0}
+#model{height:clamp(280px,50vw,390px)}.preview canvas{height:100px}
+#crease{height:165px}.meta{gap:8px}.stack{gap:12px}
+}
+@media(max-width:520px){
+body{font-size:13px}header{padding:15px 0 12px;gap:9px}header svg{width:36px;height:36px}
+.meta{flex-direction:column;align-items:flex-end;gap:2px;font-size:11px}
+#rivals{gap:6px}.preview{padding:7px}.preview canvas{height:72px}.preview b,.preview .small{font-size:11px}
+.views button{padding:5px 8px}#angle{font-size:11px}.controls{padding:12px}
+#orbitHint{font-size:11px;left:7px;bottom:6px}#materialInfo{font-size:12px}
+}
+</style>
+<main>
+<header>
+<svg aria-hidden="true" viewBox="0 0 54 54"><path fill="#df8b5d" d="M2 11 36 2 18 32Z"/><path fill="#397e79" d="M2 11 18 32 48 50Z"/><path fill="#164248" d="M18 32 51 10 48 50Z"/><path fill="#8dc4b1" d="M18 32 51 10 36 2Z"/></svg>
+<div><div class="eyebrow">ORIGAMI &nbsp; / &nbsp; STUDY</div><h1>折りの観察室</h1></div>
+<div class="meta"><span id="policy"></span><span class="small" id="count"></span></div>
+</header>
+<p id="brief"></p>
+<div class="layout">
+<div class="stack">
+<section class="card stage">
+<div class="bar">
+<div class="row"><span id="id" class="id"></span><b id="action"></b></div>
+<div class="views" aria-label="見る方向">
+<button data-view="overview">全体</button><button data-view="front">主投影</button><button data-view="tilt_x">長軸 45°</button><button data-view="tilt_y">短軸 45°</button>
+<button id="paperView" data-view="paper" hidden>観察方向</button>
+</div></div>
+<div id="viewport">
+<canvas id="model" tabindex="0" aria-label="折り姿。ドラッグまたは矢印キーで回転"></canvas>
+<span id="orbitHint">ドラッグで回転　／　ダブルクリックで主投影</span>
+<span id="status" hidden></span>
+</div>
+<div class="controls">
+<div class="row"><button id="play">▶ 再生</button><input id="progress" type="range" min="0" max="1000" value="1000" aria-label="親から選択した姿勢までの回転"><output id="angle" for="progress"></output></div>
+<div class="legend"><span><i class="dot"></i>支える面</span><span><i class="dot hot"></i>動かす面</span><span>色は操作の区別用</span>
+<label id="markers" hidden><input id="showPair" type="checkbox" checked><span id="distance"></span></label></div>
+<p id="openSpan" hidden></p>
+<p class="note">面の中心の奥行き順で描く簡易表示です。重なった面の上下、遮蔽、影、途中の干渉は未確認です。</p>
+</div>
+</section>
+<section class="card" id="comparison" hidden>
+<div class="group"><h2>同じ分岐から比べる</h2><span class="small" id="scope"></span></div>
+<p id="focus"></p><div id="rivals"></div><p class="note" id="cost"></p>
+</section>
+<section class="card" id="reading" hidden></section>
+<section class="card">
+<div class="group"><h2>観察候補</h2><span class="small">選ぶと上の姿勢が変わります</span></div>
+<div id="inspect" class="scroll"></div>
+</section>
+</div>
+<aside class="stack">
+<section class="card">
+<div class="group"><h2>折りの経路</h2><span class="small" id="depth"></span></div>
+<div id="path" class="trail"></div>
+<label for="next" class="small">ここからの一手</label><select id="next"></select>
+</section>
+<section class="card">
+<div class="group"><h2>元の紙と折り目</h2><span class="small" id="faces"></span></div>
+<div class="row"><canvas id="crease" aria-label="材料面と折り軸の位置"></canvas><div id="materialInfo"></div></div>
+<p class="note">朱線は今回の回転軸。面の境界を示す図で、山谷と折り順は未確定です。</p>
+</section>
+<section class="card">
+<div class="group"><h2>この姿勢の手がかり</h2><span class="id" id="cueId"></span></div>
+<p class="small">項目を押すと、関係する面を両図で強調します。数値はスライダー終点のものです。</p>
+<div id="cues"></div><div id="proposal" hidden></div>
+</section>
+<details class="card"><summary>一手前との指標の比較</summary><table><thead><tr><th>指標</th><th>一手前</th><th>この姿勢</th></tr></thead><tbody id="metrics"></tbody></table>
+<p class="note">0〜1 の比較値。主軸の切り替わりで輪郭値が急に変わることがあります。交差の疑いが 0 でも安全な折り経路を保証しません。</p></details>
+</aside>
+</div>
+<footer id="limits"></footer>
+</main>
+<script id="report" type="application/json">__DISCOVERY_DATA__</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const report = JSON.parse($("report").textContent);
+const nodes = {...report.nodes}, focus = report.focus;
+const prelude=report.prelude||[];
+// Keep the previous observation chain navigable without renumbering the new search.
+for(const [i,node] of prelude.entries()){
+  const id="前"+node.id;
+  nodes[id]={...node,id,parent:i?"前"+prelude[i-1].id:null,successors:null};
+}
+if(prelude.length)nodes.n0={...nodes.n0,parent:"前"+prelude.at(-1).id};
+const make = (tag, cls="", text="") => {
+  const e = document.createElement(tag);
+  e.className = cls;
+  e.textContent = text;
+  return e;
+};
+const num = n => Number(n).toFixed(3);
+const deg = a => Number(a.toFixed(1)) + "°";
+const plus = (a,b) => a.map((n,i)=>n+b[i]);
+const sub = (a,b) => a.map((n,i)=>n-b[i]);
+const mul = (a,s) => a.map(n=>n*s);
+const dot = (a,b) => a.reduce((s,n,i)=>s+n*b[i],0);
+const cross = ([x,y,z],[u,v,w]) => [y*w-z*v,z*u-x*w,x*v-y*u];
+const unit = v => mul(v,1/Math.hypot(...v));
+const mean = pts => mul(pts.reduce(plus),1/pts.length);
+function rotate(p,k,t) {
+  const c=Math.cos(t),s=Math.sin(t);
+  return plus(plus(mul(p,c),mul(cross(k,p),s)),mul(k,dot(k,p)*(1-c)));
+}
+function poseAt(node,f) {
+  const a=node.action;
+  if (!a || f===1) return node.state.pose;
+  const [o,b]=a.axis, axis=unit(sub(b,o)), moving=new Set(a.moving);
+  const t=(f-1)*a.degrees*Math.PI/180;
+  return node.state.pose.map((face,i)=>moving.has(i)
+    ? face.map(p=>plus(o,rotate(sub(p,o),axis,t))) : face);
+}
+function pairAt(node,frac) {
+  const aim=report.aim?.pair!=null?report.aim:
+    (focus&&[focus.at,focus.prior_choice,focus.new_choice].includes(node.id)
+    ?focus.proposed_aim:node.discovery?.aim);
+  const pair=report.pairs[aim?.pair];
+  if(!pair)return null;
+  const paper=pair.map(i=>report.material[i]);
+  const xyz=pair.map(i=>{
+    const p=node.points[i],a=node.action;
+    if(!a||frac===1||Math.hypot(...sub(nodes[node.parent].points[i],p))<1e-8*report.side)return p;
+    const [o,b]=a.axis;
+    return plus(o,rotate(sub(p,o),unit(sub(b,o)),(frac-1)*a.degrees*Math.PI/180));
+  });
+  const ratio=Math.hypot(...sub(...xyz))/Math.hypot(...sub(...paper));
+  return {pair,paper,xyz,ratio};
+}
+const basis = [[1,0,0],[0,1,0],[0,0,1]];
+const axesOf = (n,k) => k==="overview"?overview(n):(n.views?.[k]?.axes || basis);
+function orbit(axes,dx,dy) {
+  const y=axes[1];
+  const x=unit(rotate(axes[0],y,dx));
+  const up=unit(rotate(y,x,dy));
+  return [x,up,unit(cross(x,up))];
+}
+const project = (axes,p) => axes.map(a=>dot(a,p));
+// Try both sides of the folded sheet. Prefer angles that expose several
+// differently sized facets in this drawing. This is not a layer-order test.
+const cameras=new Map();
+function overview(node){
+  const front=axesOf(node,"front");
+  if(!node.metrics.relief)return front;
+  if(cameras.has(node.id))return cameras.get(node.id);
+  const tmp=make("canvas");
+  tmp.width=tmp.height=64;
+  const g=tmp.getContext("2d",{willReadFrequently:true});
+  let best=-1,choice=front;
+  const areas=node.state.paper.map(r=>Math.abs(r.reduce((a,p,i)=>{
+    const q=r[(i+1)%r.length];
+    return a+p[0]*q[1]-p[1]*q[0];
+  },0))/2);
+  for(const rx of [-.91,-.45,0,.45,.91])for(const ry of [-.91,-.45,0,.45,.91]){
+    const [x,y,z]=orbit(front,rx,ry);
+    for(const axes of [[x,y,z],[x,mul(y,-1),mul(z,-1)]]){
+      const faces=node.state.pose.map((r,i)=>({p:r.map(v=>project(axes,v)),i}));
+      const box=bounds(faces.flatMap(f=>f.p));
+      const size=60/Math.max(box.w,box.h);
+      g.clearRect(0,0,64,64);
+      faces.sort((a,b)=>mean(a.p)[2]-mean(b.p)[2]);
+      for(const {p,i} of faces){
+        g.fillStyle="rgb("+(i+1)+",0,0)";
+        g.beginPath();
+        p.forEach(([u,v])=>g.lineTo(32+(u-box.x)*size,32+(v-box.y)*size));
+        g.fill();
+      }
+      const pixels=g.getImageData(0,0,64,64).data,count=areas.map(()=>0);
+      for(let i=0;i<pixels.length;i+=4)if(pixels[i+3]===255&&pixels[i]>0)count[pixels[i]-1]++;
+      const score=count.reduce((s,n,i)=>s+Math.sqrt(Math.min(1,n/size**2/areas[i])),0);
+      if(score>best){best=score;choice=axes;}
+    }
+  }
+  cameras.set(node.id,choice);
+  return choice;
+}
+function bounds(pts) {
+  const xs=pts.map(p=>p[0]), ys=pts.map(p=>p[1]);
+  let l=Math.min(...xs),r=Math.max(...xs),b=Math.min(...ys),t=Math.max(...ys);
+  return {w:r-l,h:t-b,x:(l+r)/2,y:(b+t)/2};
+}
+function render(canvas, node, axes, options={}) {
+  const {flat=false,frac=1,box,highlight,small=false}=options;
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  if(!w||!h)return;
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  canvas.width=Math.round(w*dpr);
+  canvas.height=Math.round(h*dpr);
+  const ctx=canvas.getContext("2d");
+  ctx.scale(dpr,dpr);
+  const rings=flat?node.state.paper.map(f=>f.map(([x,y])=>[x,y,0])):poseAt(node,frac);
+  const faces=rings.map((r,i)=>{
+    const p=r.map(q=>project(axes,q));
+    const normal=p.reduce((n,v,j)=>plus(n,cross(sub(v,p[0]),sub(p[(j+1)%p.length],p[0]))),[0,0,0]);
+    const shade=Math.hypot(...normal)?dot(unit(normal),[-.4,.48,.72]):0;
+    return {i,p,z:mean(p)[2],shade};
+  });
+  const b=box || bounds(faces.flatMap(f=>f.p));
+  const fill=flat?.82:small?.86:.76;
+  const zoom=fill*Math.min(w/(b.w||1e-15),h/(b.h||1e-15));
+  const xy = ([x,y])=>[w/2+(x-b.x)*zoom,h/2-(y-b.y)*zoom];
+  function path(pts,closed=true) {
+    ctx.beginPath();
+    pts.forEach((p,j)=>j?ctx.lineTo(...xy(p)):ctx.moveTo(...xy(p)));
+    if(closed)ctx.closePath();
+  }
+  const moving=new Set(node.action?.moving||[]);
+  const ordered=faces.sort((a,b)=>a.z-b.z || a.i-b.i);
+  ctx.lineJoin="round";
+  ctx.lineCap="round";
+  for(const {i,p,shade} of ordered){
+    const hot=moving.has(i), light=flat?76:57+shade*21;
+    const tint=ctx.createLinearGradient(0,0,w,h);
+    const tone=a=>"hsl("+(hot?"21, 71%,":"174, 32%,")+a+"%)";
+    tint.addColorStop(0,tone(Math.min(94, light+10)));
+    tint.addColorStop(1,tone(light-9));
+    path(p);
+    ctx.fillStyle=tint;
+    ctx.fill();
+    ctx.lineWidth=small?.8:flat?1.15:1.45;
+    ctx.strokeStyle=hot?"#88442e":"#194e51";
+    ctx.stroke();
+  }
+  if(highlight)for(const {i,p} of ordered)if(highlight.includes(i)){
+    path(p); ctx.fillStyle="#fff2ac48";ctx.fill();
+    ctx.lineWidth=flat?2:3;ctx.strokeStyle="#fff5bb";ctx.stroke();
+    ctx.lineWidth=1;ctx.strokeStyle="#41381d";ctx.setLineDash([4,3]);ctx.stroke();ctx.setLineDash([]);
+  }
+  if(flat){
+    for(const edge of node.action?.material_axes||[]){
+      path(edge,false);ctx.strokeStyle="#fff4e2";ctx.lineWidth=4;ctx.stroke();
+      ctx.strokeStyle="#c33f23";ctx.lineWidth=2.2;ctx.stroke();
+    }
+    ctx.font="bold 11px ui-monospace,monospace";ctx.textAlign="center";ctx.textBaseline="middle";
+    for(const {i,p} of ordered){
+      const [x,y]=xy(mean(p)), bb=bounds(p);
+      if(Math.min(bb.w,bb.h)*zoom<17 && !highlight?.includes(i))continue;
+      ctx.lineWidth=2.4;ctx.strokeStyle="#fffff7";ctx.strokeText(String(i),x,y);
+      ctx.fillStyle="#173e3f";ctx.fillText(String(i),x,y);
+    }
+  }
+  if(!small&&$("showPair").checked){
+    const marks=pairAt(node,frac);
+    if(!marks)return;
+    const coords=flat?marks.paper:marks.xyz.map(p=>project(axes,p));
+    path(coords,false);
+    ctx.strokeStyle="#fffefa";ctx.lineWidth=3;ctx.stroke();
+    ctx.setLineDash([5,4]);ctx.strokeStyle="#223d43";ctx.lineWidth=1.6;ctx.stroke();ctx.setLineDash([]);
+    const screen=coords.map(xy);
+    screen.forEach(([x,y],j)=>{
+      ctx.beginPath();ctx.arc(x,y,flat?3:4.5,0,2*Math.PI);
+      ctx.fillStyle="#183c41";ctx.fill();ctx.lineWidth=1.8;ctx.strokeStyle="#fffefa";ctx.stroke();
+      const label="P"+marks.pair[j];
+      const offset=(screen[0][0]<screen[1][0])===(j===0)?-1:1;
+      const left=Math.max(12,Math.min(w-12,x+offset*(flat?13:20)));
+      const top=Math.max(8,Math.min(h-8,y+(flat?(j?8:-8):0)));
+      ctx.font="bold "+(flat?10:13)+"px ui-monospace,monospace";
+      ctx.textAlign="center";ctx.textBaseline="middle";ctx.lineWidth=3;
+      ctx.strokeText(label,left,top);ctx.fillText(label,left,top);
+    });
+  }
+}
+let selected, camera, viewName, activeCue, frameBox, tick;
+const model=$("model"), slider=$("progress");
+const thumbs=[];
+const kind=n=>!n.action?"出発点":n.action.kind==="hinge"?"既存の折り目":
+  n.action.scope==="stack"?"重ねた紙を折る":"一面に折り目を足す";
+const degree=n=>n.action?deg(n.action.degrees):n.parent?"見立て変更":"出発点";
+function draw(){
+  if(!selected)return;
+  const frac=slider.valueAsNumber/1000;
+  const marks=pairAt(selected,frac);
+  $("markers").hidden=!marks;
+  if(marks)$("distance").textContent="P"+marks.pair.join("–P")+"　紙上の "+(marks.ratio*100).toFixed(1)+"%";
+  render(model,selected,camera,{frac,box:frameBox,highlight:activeCue?.faces});
+  const a=selected.action;
+  $("angle").textContent=a?deg(a.degrees*frac)+" / "+degree(selected):"出発点";
+  $("status").hidden=frac===1 && !selected.views?.[viewName]?.adjusted;
+  $("status").textContent=frac<1?"再現中　"+Math.round(frac*100)+"%":"ほぼ真横のため視点を約8°補正";
+  const span=selected.views?.paper?.open_span;
+  $("openSpan").hidden=viewName!=="paper"||frac!==1||!Number.isFinite(span);
+  $("openSpan").textContent=$("openSpan").hidden?"":"二点を結ぶ投影線のうち、背景が見える長さ　"+
+    span.toLocaleString("ja-JP",{maximumSignificantDigits:5})+"（原紙と同じ単位）";
+}
+function drawPaper(){render($("crease"),selected,basis,{flat:true,highlight:activeCue?.faces});}
+function view(axes,name){
+  camera=axes;viewName=name;
+  document.querySelectorAll("[data-view]").forEach(b=>{
+    const chosen=b.dataset.view===name;
+    b.classList.toggle("active",chosen);b.setAttribute("aria-pressed",chosen);
+  });
+  // Keep the camera fixed over the entire arc, even as new facets emerge.
+  const samples=selected.action?16:1,points=[];
+  for(let i=0;i<=samples;i++)for(const face of poseAt(selected,i/samples))
+    for(const p of face)points.push(project(axes,p));
+  frameBox=bounds(points);
+  draw();
+}
+function stop(){
+  cancelAnimationFrame(tick);tick=0;
+  $("play").textContent="▶ 再生";
+}
+$("play").onclick=()=>{
+  if(tick){stop();return;}
+  if(slider.valueAsNumber>=1000)slider.value="0";
+  const initial=slider.valueAsNumber, start=performance.now();
+  $("play").textContent="Ⅱ 停止";
+  function update(time){
+    slider.value=Math.min(1000,initial+Math.max(0,time-start)/2.6);
+    draw();
+    if(slider.valueAsNumber>=1000)stop();else tick=requestAnimationFrame(update);
+  }
+  tick=requestAnimationFrame(update);
+};
+slider.oninput=()=>{stop();draw();};
+$("showPair").onchange=()=>{draw();drawPaper();};
+let drag=null;
+model.onpointerdown=e=>{
+  model.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY];
+};
+model.onpointermove=e=>{
+  if(!drag)return;
+  const [x,y]=drag;
+  drag=[e.clientX,e.clientY];
+  view(orbit(camera,(x-e.clientX)*.009,(y-e.clientY)*.009),null);
+};
+model.onlostpointercapture=()=>{drag=null;};
+model.ondblclick=()=>view(axesOf(selected,"front"),"front");
+model.onkeydown=e=>{
+  const move={ArrowLeft:[.15,0],ArrowRight:[-.15,0],ArrowUp:[0,.15],ArrowDown:[0,-.15]}[e.key];
+  if(move){e.preventDefault();view(orbit(camera,...move),null);}
+};
+document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{
+  view(axesOf(selected,b.dataset.view),b.dataset.view);
+});
+function jump(uid){return ()=>selectNode(uid);}
+function chooseCue(cue,button){
+  const on=activeCue!==cue;
+  activeCue=on?cue:null;
+  for(const b of $("cues").children) {
+    b.classList.toggle("chosen",on&&b===button);
+    b.setAttribute("aria-pressed",on&&b===button);
+  }
+  if(on&&cue.view)view(axesOf(selected,cue.view),cue.view);
+  else draw();
+  drawPaper();
+}
+function selectNode(uid){
+  if(!Object.hasOwn(nodes,uid))return;
+  stop();selected=nodes[uid];activeCue=null;
+  const n=selected,a=n.action,parent=n.parent&&nodes[n.parent];
+  slider.value="1000";slider.disabled=$("play").disabled=!a;
+  $("id").textContent=$("cueId").textContent=uid;
+  $("action").textContent=n.parent&&!a?"見立ての変更":kind(n);
+  $("depth").textContent=(n.depth||0)+" 手目";
+  $("faces").textContent=n.state.paper.length+" 面";
+  $("materialInfo").replaceChildren(make("b","",a?"相対回転 "+degree(n):"開始時の面分割"));
+  if(a){
+    $("materialInfo").append(make("p","small","動く面　"+a.moving.join("、")));
+    if(n.generated_by==="pair_inverse")$("materialInfo").append(make("p","small","二点間隔からの逆算経路"));
+    if(n.trace?.transient)$("materialInfo").append(make("p","small",deg(n.trace.requested)+" まで試行"));
+    $("materialInfo").append(make("p","note",n.trace?.transient?"途中で変化が大きかった姿勢":n.trace?.stopped_by?"検査で止まる前の標本":"この一手の終点"));
+  }
+  const chain=[];
+  for(let p=n;p;p=p.parent?nodes[p.parent]:null)chain.unshift(p);
+  $("path").replaceChildren();
+  chain.forEach((p,i)=>{
+    if(i)$("path").append(make("span","small","›"));
+    const b=make("button",p===n?"active":"",p.id+"　"+degree(p));
+    b.onclick=jump(p.id);
+    $("path").append(b);
+  });
+
+  if(n.options){
+    const howMany=n.options.near_goal.length;
+    $("materialInfo").append(make("p","small","次の形の代表 "+n.options.representatives+
+      " 案。次の段の最良値に近い形の代表 "+howMany+" 案。"));
+  }
+  if(n.id.startsWith("前"))$("depth").textContent="前の探索　"+n.depth+" 手目";
+  const kids=Object.values(nodes).filter(v=>v.parent===uid);
+  $("next").replaceChildren(new Option(kids.length?"次の姿勢を選ぶ（"+kids.length+" 案）":
+    n.successors===null?"この先は未探索":"残った候補なし",""));
+  $("next").disabled=!kids.length;
+  kids.forEach(k=>$("next").add(new Option(k.id+"　"+kind(k)+"　"+degree(k),k.id)));
+  $("cues").replaceChildren();
+  for(const c of n.cues){
+    const b=make("button","cue");
+    b.append(make("span","","面 "+c.faces.join("・")),document.createTextNode(c.text));
+    b.onclick=()=>chooseCue(c,b);
+    b.setAttribute("aria-pressed","false");$("cues").append(b);
+  }
+  $("proposal").hidden=!n.discovery;
+  if(n.discovery)$("proposal").replaceChildren(make("h3","","次に試す仮説"),
+     make("p","",n.discovery.focus),make("p","note",n.discovery.question));
+  $("metrics").replaceChildren();
+  for(const [key,label] of Object.entries(report.metrics)){
+    const tr=make("tr");
+    tr.append(make("td","",label),make("td","",parent?num(parent.metrics[key]):"—"),make("td","",num(n.metrics[key])));
+    $("metrics").append(tr);
+  }
+  for(const t of thumbs){
+    t.button.classList.toggle("chosen",t.node===n);
+    t.button.setAttribute("aria-pressed",t.node===n);
+  }
+  $("paperView").hidden=!n.views?.paper?.axes;
+  const initialView=$("paperView").hidden?"overview":"paper";
+  view(axesOf(n,initialView),initialView);drawPaper();
+}
+$("next").onchange=()=>selectNode($("next").value);
+function thumbnail(where,uid,title,axes,box){
+  const node=nodes[uid],button=make("button",title?"preview":"mini"),canvas=make("canvas");
+  button.onclick=jump(uid);
+  button.setAttribute("aria-label",(title||"観察候補")+" "+uid+" "+degree(node));
+  if(title)button.append(make("b","",title));
+  button.append(canvas,make("div","small",uid+"　"+degree(node)));
+  if(title&&node.views?.paper)button.append(make("div","small","背景の抜け "+node.views.paper.open_span.toFixed(2)));
+  $(where).append(button);
+  thumbs.push({canvas,node,button,axes,box});
+}
+$("policy").textContent=report.policy==="fixed"?"題材を固定":"自由探索";
+$("count").textContent=Object.keys(report.nodes).length+" 候補（出発点を含む）";
+$("brief").textContent=(report.reading&&report.brief?"当初の狙い　":"")+(report.brief||"");
+if(focus){
+  $("comparison").hidden=false;
+  $("scope").textContent=report.policy==="fixed"?"別案として保留":"探索の分岐";
+  $("focus").textContent=focus.focus;
+  const siblings=[focus.at,focus.prior_choice,focus.new_choice];
+  const titles=["分岐点",focus.comparison==="unconstrained_tie"?"同点の一案":"元の狙い","新しい狙い"];
+  if(focus.control){
+    siblings.push(focus.control.other);
+    titles.push("同じ間隔の別案");
+    $("rivals").style.gridTemplateColumns="repeat(2,minmax(0,1fr))";
+  }
+  const anchored=siblings.every(k=>nodes[k].views?.paper?.axes&&nodes[k].center);
+  if(anchored){
+    const shots=siblings.map(uid=>{
+      const node=nodes[uid],axes=axesOf(node,"paper"),[x,y]=project(axes,node.center);
+      const projected=node.state.pose.flat().map(p=>project(axes,sub(p,node.center)));
+      return {uid,axes,x,y,projected};
+    });
+    const points=shots.flatMap(s=>s.projected);
+    const w=2*Math.max(...points.map(p=>Math.abs(p[0]))),h=2*Math.max(...points.map(p=>Math.abs(p[1])));
+    shots.forEach(({uid,axes,x,y},i)=>thumbnail("rivals",uid,titles[i],axes,{x,y,w,h}));
+  }else{
+    const common=axesOf(nodes[focus.new_choice],"overview");
+    const box=bounds(siblings.flatMap(k=>nodes[k].state.pose.flat().map(p=>project(common,p))));
+    siblings.forEach((uid,i)=>thumbnail("rivals",uid,titles[i],common,box));
+  }
+  $("cost").textContent=(anchored?"各案の観察方向で、紙の中心と倍率をそろえて表示。":"同じ視点と倍率で表示。")+
+    (focus.changed?"新しい狙いとのずれは "+num(focus.gain)+" 減少。":"比較した候補で明確な選択差は出ていません。")+
+    (focus.comparison==="unconstrained_tie"?"元の狙いには数値条件がなく、比較元は同点です。":
+      "元の狙いとのずれは "+num(focus.prior_cost)+" 増加。");
+}
+if(focus?.stop_preferred)$("cost").append(" この先の候補は新しい狙いに対して現状を上回りません。ここで止める案も残します。");
+if(focus?.control)$("cost").append(" 下の二案は二点の空間距離が同じです。原紙と同じ単位で背景の抜けを比べてください。");
+const reading=report.reading;
+if(reading){
+  const section=$("reading"),list=make("ol");
+  section.hidden=false;
+  for(const t of reading.interpretations)list.append(make("li","",t));
+  section.append(make("h2","","出発点の二つの見立て"),make("p","",reading.observation),list,
+    make("h3","","次に見るところ"),make("p","",reading.focus),make("h3","","見直す条件"),make("p","",reading.falsifier));
+}
+for(const k of new Set(["n0",...report.inspect]))thumbnail("inspect",k,null,axesOf(nodes[k],"tilt_x"));
+for(const text of report.limitations)$("limits").append(make("p","",text));
+selectNode(focus?.new_choice||report.inspect[0]||"n0");
+function resize(){
+  draw();drawPaper();
+  for(const t of thumbs)render(t.canvas,t.node,t.axes,{small:true,box:t.box});
+}
+new ResizeObserver(resize).observe($("viewport"));
+resize();
+</script>
+</html>

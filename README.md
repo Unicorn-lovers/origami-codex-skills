@@ -2,6 +2,28 @@
 
 [origami-crease-pattern-generator](skills/origami-crease-pattern-generator/SKILL.md) は、題材を選ぶところから、折り途中の診断、紙面配分、展開図の編集、折り上がりの検証までを扱う Codex Skill です。紙の状態だけを相談することもできます。
 
+## v11　折り途中の形から題材を発見する
+
+「何を作るかは決めずに、折る途中でしか見えない形を拾って。別の見方をすると次の一手も変わるか、同じ紙から試して」と頼めます。題材を固定したいときはそのまま伝えてください。
+
+[変形から発想する手引き](skills/origami-crease-pattern-generator/references/discovery.md) では、仮の折り線を入れる、途中で止める、開き直す、新たに現れた面や空間に用途を与える、という過程を記録します。数値目標の候補は変形から自動で作ります。Codex は形の異なる読み方を考え、観察で崩せる条件を書き、どの操作を選ぶかを再計算します。[作家の試行錯誤と聞き取りの例](skills/origami-crease-pattern-generator/references/discovery-practice.md) も参照できます。
+
+### 細長さを追う途中で、二つの波の間に注目した例
+
+一辺150 mmの紙の二隅が、大小の三角になって同じ側に立ちました。二つの先を54 mmまで近づけても、ある向きからその間に見える背景の長さは、折り方によって約49.8 mmと0 mmに分かれます。距離と見え方の両方を調べると、細長さを優先した場合とは別の角度が選ばれます。
+
+```bash
+cd skills/origami-crease-pattern-generator
+python3 -m pip install -r requirements-creative.txt
+python3 scripts/discovery.py explore assets/examples/discovery.json --out work/first
+python3 scripts/discovery.py study work/first/report.json --node n64
+python3 scripts/discovery.py follow work/first/report.json assets/examples/discovery-reading.json --out work/waves
+```
+
+`work/waves/gallery.html` を開き、「新しい狙い」と「同じ間隔の別案」を選びます。紙をドラッグして視点を変え、「観察方向」に戻すと二点間の背景の長さを確認できます。折りの経路から変更前の形に戻れます。全候補と観察値は各回の `report.json` に残ります。再実行時は別の出力先を指定してください。
+
+[厚さゼロの単軸回転](skills/origami-crease-pattern-generator/references/discovery-sheet.md) と [複数方向の投影](skills/origami-crease-pattern-generator/references/discovery-vision.md) による比較です。層順、途中の干渉、実紙の抵抗や保持、作品が人にどう見えるかは個別に確認が必要です。
+
 ## 紙から次の一手を考える
 
 例えば「翼の付け根のひだを引くと胸の白帯が細くなる。余った紙を翼に回していい？」と聞いてください。ひだが胸を覆うのに使われている可能性と、胴を丸くするために必要な可能性を分け、どの点を支え、何が動いたら止めるかを提案します。写真から見えない層や指先の抵抗は未確認のまま扱います。

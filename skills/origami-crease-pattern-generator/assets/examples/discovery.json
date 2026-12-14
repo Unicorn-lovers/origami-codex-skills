@@ -1,0 +1,7 @@
+{
+  "source": {"square": 150},
+  "policy": "free",
+  "brief": "一枚の正方形から細く伸びる姿勢を探る。形次第で用途は変えてよい。",
+  "seek": {"elongation": 0.68},
+  "budget": {"depth": 4, "width": 5, "moves": 16, "samples": 4, "seed": 17}
+}
