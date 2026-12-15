@@ -41,6 +41,13 @@ def axis(rows, start, end, depths, requested=None):
             "shared interval must fit both margins",
         )
         widths.append(active[0] if active else 0)
+    return interval_cuts(rows, start, end, widths, requested)
+
+
+def interval_cuts(rows, start, end, widths, requested=None):
+    """Map explicitly sized returning intervals back to the uncreased paper."""
+    require(len(rows) == len(widths) <= 20, "provide up to 20 interval widths")
+    widths = list(widths)
     projected = end - start - 2 * sum(widths)
     if 0 in widths:
         require(
@@ -93,6 +100,16 @@ def geometry(design):
     l, r, t, b = map(value, design["margins"])
     x, w = axis(design["x"], l - HALF, HALF - r, (t, b), design.get("body_width"))
     y, h = axis(design["y"], t - HALF, HALF - b, (l, r), design.get("body_height"))
+    return fan_grid(design, x, y, w, h, equal_depth_fan)
+
+
+def equal_depth_fan(u, v, d, m):
+    require(0 < value(m) < 2, "slope must be strictly between 0 and 2")
+    return u + d * m, u - d / m, v + d / (2 - m)
+
+
+def fan_grid(design, x, y, w, h, fan):
+    """Connect the shared pleats and boundary fans on one uncut square."""
     graph = Graph()
     parts = {}
 
@@ -121,10 +138,7 @@ def geometry(design):
                     isinstance(name, str) and name.strip() and name not in parts,
                     "part names must be unique",
                 )
-                require(0 < value(m) < 2, "slope must be strictly between 0 and 2")
-                tip = u + d * m
-                left = u - d / m
-                right = v + d / (2 - m)
+                tip, left, right = fan(u, v, d, m)
                 require(
                     reached < left and right < HALF,
                     "fan rays exceed free margin, reduce tilt or move roots",
@@ -256,6 +270,16 @@ def build(design, folder, source, *, timeout=60):
     if any(lengths):
         base = solve(source, folder, "base", unassigned, timeout=timeout)
         unassigned = corners(base["fold"], meta["anchors"], lengths)
+    cp, verified = fixed_state(unassigned, folder, source, timeout=timeout)
+    from field_measure import measure
+
+    report = measure(cp, meta, verified)
+    save(folder / "report.json", dict(report, flat_folder=FLAT_REV, design=design))
+    return report
+
+
+def fixed_state(unassigned, folder, source, *, timeout):
+    """Require local validity and a second solver witness with every crease fixed."""
     state = solve(source, folder, "search", unassigned, timeout=timeout)
     lines = list(rows(state["fold"]))
     cp = folder / "candidate.cp"
@@ -279,11 +303,7 @@ def build(design, folder, source, *, timeout=60):
         signature(rows(verified["fold"])) == signature(lines),
         "fixed solution changed CP",
     )
-    from field_measure import measure
-
-    report = measure(cp, meta, verified)
-    save(folder / "report.json", dict(report, flat_folder=FLAT_REV, design=design))
-    return report
+    return cp, verified
 
 
 def main():

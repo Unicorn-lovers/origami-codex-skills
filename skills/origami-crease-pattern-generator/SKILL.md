@@ -1,11 +1,18 @@
 ---
 name: origami-crease-pattern-generator
-description: 創作折り紙の自由創作、題材未定の紙遊び、変形からの発想・複数の未来の比較・見立て直し、展開図（CP/FOLD）の構造認識・生成・編集・検証、昆虫や動物の多部位設計、造形の美しさ・自然さ・写実性の比較、作家の実例を未知の題材へ応用、紙厚・摩擦・折り癖・指先の手応えと違和感の診断、予測と実測のずれからの学習、余り紙の転用、局所変更の影響予測、紙面配分、表裏の色替え、造形・折順・実紙の試行記録に使う。Oriedita、DEFOX、基本形、反復構造、ドット絵にも対応。
+description: 折り紙の創作、展開図の設計と検証、試作からの学習に使う。
 ---
 
-# 創作折り紙の設計と試作 v13.1
+# 創作折り紙の設計と試作
 
 紙の変化を見て、次に何を試すか、何を残す価値があるかを決める。既定は正方形一枚、切断・糊なし。用紙、枚数、題材、必須部位、編集可能な範囲は依頼を優先する。保存済みの原作、ユーザーの未保存作業、採用済みの候補を保つ。紙に触れていないときは触感を、映っていないときは裏側を、語られていないときは作者の意図を断定しない。
+
+## 試作から学ぶ
+
+- 自由創作や技法の発見では [試作と学習](references/practice.md) を使う。目的を決めずに探索し、拾った変化を二通りに見立てる。一手ずつ外した対照と別の途中形で確かめる。指定された題材と保つ条件は動かさない。
+- 折り上がりを先読みするときは [展開図からの予測](references/world-model.md) で、重なり、厚み、使えるかもしれない紙端をたどる。折り順がある場合は初手だけを変えて先まで追う。完成形から逆算する場合は輪郭や配色の目標、複数部位の寸法がある場合は [一枚への配置](references/composition.md) から始める。
+- [人が選んだ輪郭](references/preference.md) と [実紙の観察](references/material-experience.md) は、利用を許された記録と検証済みの範囲だけで使う。選好、計算上の整合、折りやすさを別に報告する。
+- 試作と予測誤差を作業先に残す。次の設計では同じプロジェクトで利用してよい記録を読み直し、反例と適用条件も調べる。能力を測るときは [条件をそろえた比較](references/controlled-trial.md) を使い、評価用の課題や回答を学習に戻さない。
 
 ## 構造を読み、別案で確かめる
 
@@ -51,7 +58,7 @@ python3 scripts/creative_intuition.py '翼の脇 余り 胸の帯' --limit 2
 python3 scripts/creative_intuition.py T01 --only card
 ```
 
-検索は v8 の診断、実紙・見え方・転用の仮説、作者記録、v6 の出典付き知識を分けて返す。作家に帰属させるのは `account` のみ。提案した試験と予測は未検証。過去の試行があれば [条件付きの記録](references/intuition-memory.md) に従い `--memory` と `--context` で反例も照合する。検索順位は確信度ではない。
+検索は折り途中の診断、実紙・見え方・転用の仮説、作者記録、出典付き知識を分けて返す。作家に帰属させるのは `account` のみ。提案した試験と予測は未検証。過去の試行があれば [条件付きの記録](references/intuition-memory.md) に従い `--memory` と `--context` で反例も照合する。検索順位は確信度ではない。
 
 |判断したいこと|使う資料と実行方法|
 |---|---|
@@ -74,9 +81,9 @@ MCP 接続時の新規創作・変更は [Oriedita の直接編集](references/o
 
 提出時は編集可能な CP、実行した場合の FOLD・画像・証拠、部位対応、必要な折順と変更履歴を分ける。局所条件、大域層順、姿勢、視認、厚み、途中経路、実紙を個別に報告。選んだ理由は、見えた差と捨てた案の代償で説明する。
 
-## v6設計・数学規約（継承、必須）
+## 設計と数学の規約
 
-## Creative design route (v5, mandatory for novel original subjects)
+## Creative design route (mandatory for novel original subjects)
 
 Read [creative design principles](references/creative-design-principles.md), [method selection](references/design-method-selection.md), and [quickstart](references/creative-design-quickstart.md). Exploratory readings of temporary states may precede the choice of subject. For an original subject selected for construction, define target features, surfaces, relative dimensions, topology and pose **before** selecting a design route or editing any crease. Do not default to searching for a derivative of an existing subject. Compare applicable methods; known-base adaptation is one valid option, not a prerequisite. The user-supplied CP, pixel-art, modular, repeating-structure, and explicit edit routes remain unchanged.
 
@@ -89,11 +96,11 @@ Construct a verified base, then shape material features with [folding techniques
 
 For original designs and design edits, follow [the mandatory Oriedita direct loop](references/oriedita-direct-loop.md) whenever MCP is connected. This rule takes precedence over any generic CP-import or batch-validation route for these tasks. Call actual edit tools (`add_line` or verified editing actions), read back the changed CP, calculate folding, acquire the actual folded image and model, inspect them, evaluate all frozen requirements, and revise actual creases in response to failed checks. Never substitute a CP import, theoretical construction, batch script, or high-level opaque design call for direct editing. A complete first-pass success needs no artificial change. Otherwise keep iterating until all requested gates pass or a genuine execution/safety blocker prevents continuation; report incomplete honestly. Save the raw tool evidence and run `scripts/oriedita_loop_gate.py` on the round ledger before claiming recorded direct-loop completion. This audit checks record consistency, not authenticity. Read-only validation of a supplied CP and user-requested nonediting tasks remain unchanged.
 
-## Mathematical evidence policy (v5; mandatory)
+## Mathematical evidence policy
 
 Read [mathematical rigor](references/mathematical-rigor-v5.md) before constructing or accepting any novel design. Distinguish exact arithmetic, theorem assumptions, numerical tolerance, heuristic search, and external solver evidence. Run `creative_exact.py tree` on adopted tree layouts and `creative_exact.py cp` on the exact serialized CP after every direct-edit candidate. Inspect strict local status and topology issues; reject failures, keep unknown distinct from proof, and preserve original Oriedita checks. Use `creative_angle22.py` to derive algebraic reference intersections when applicable. Approximate decimal exports must be audited again; do not claim exact irrational geometry from rounded coordinates. Do not call a heuristic river reservation an actual river, a grid accordion a general box-pleated tree base, or a radial family Universal Molecule. For unsupported families use an actual documented external construction tool or report unresolved. Never relax geometry constraints to create a success claim.
 
-## Source-linked origami knowledge library (v6; mandatory retrieval)
+## Source-linked origami knowledge library
 
-Read [knowledge index](references/knowledge/INDEX.md) and [failure routing](references/knowledge/routing.md). For each creative design stage, retrieve only the applicable knowledge records with `python3 scripts/creative_knowledge.py search --tags tree,packing --limit 6` (substitute actual stage tags, or `--query` for Japanese terms). Record selected knowledge IDs, checked assumptions, application, actual computations and evidence using `assets/templates/knowledge-usage.json`. Retrieve more records only when required; do not load the entire catalog at every iteration. If a candidate fails, use the actual error and routing table to choose the next relevant technique. The cards distinguish mathematical identities, theorems, algorithms, design principles, heuristic scores, estimates and tools. They are not substitutes for original proofs or executable solvers. Do not infer that a method is implemented because it is documented. Verify source assumptions against original literature for novel construction claims. The v5 mathematical rules and v3 direct Oriedita editing, image inspection and correction loop remain mandatory. Do not relax the user's paper and no-cut/no-glue constraints to use a different theorem.
+Read [knowledge index](references/knowledge/INDEX.md) and [failure routing](references/knowledge/routing.md). For each creative design stage, retrieve only the applicable knowledge records with `python3 scripts/creative_knowledge.py search --tags tree,packing --limit 6` (substitute actual stage tags, or `--query` for Japanese terms). Record selected knowledge IDs, checked assumptions, application, actual computations and evidence using `assets/templates/knowledge-usage.json`. Retrieve more records only when required; do not load the entire catalog at every iteration. If a candidate fails, use the actual error and routing table to choose the next relevant technique. The cards distinguish mathematical identities, theorems, algorithms, design principles, heuristic scores, estimates and tools. They are not substitutes for original proofs or executable solvers. Do not infer that a method is implemented because it is documented. Verify source assumptions against original literature for novel construction claims. The mathematical rules and direct Oriedita editing, image inspection and correction loop remain mandatory. Do not relax the user's paper and no-cut/no-glue constraints to use a different theorem.
 

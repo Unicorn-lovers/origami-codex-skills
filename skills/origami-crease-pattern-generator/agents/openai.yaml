@@ -1,5 +1,5 @@
 interface:
-  display_name: "創作折り紙の設計と試作"
-  short_description: "展開図の構造と手応えを読み、部位の折り分けや見え方を比べます"
+  display_name: "創作折り紙"
+  short_description: "折り紙の発想から設計、試作と見直しまでを支援します"
   brand_color: "#E63946"
-  default_prompt: "$origami-crease-pattern-generator で、この展開図のどの紙が脚に使えそうかを示し、動きが自然に見えるかを比べる方法を提案してください。"
+  default_prompt: "$origami-crease-pattern-generator で折り紙の創作を手伝ってください。"

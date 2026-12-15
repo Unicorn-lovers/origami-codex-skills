@@ -1,0 +1,6 @@
+{
+  "outline": [[0.125,0.25],[0.75,0.25],[1,0.5],[0.75,0.75],[0.125,0.75]],
+  "targets": {"reverse":0.3,"symmetry":0.75},
+  "paper": {"stock":"kami","thickness_mm":0.08,"stiffness":3},
+  "max_stack_mm":0.72
+}

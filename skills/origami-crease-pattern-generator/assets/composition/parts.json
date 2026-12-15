@@ -1,0 +1,14 @@
+{
+  "min_gap": 8,
+  "parts": [
+    {"id": "左角", "side": "top", "at": 60, "width": 32, "length": 16},
+    {"id": "右角", "side": "top", "at": 110, "width": 32, "length": 12},
+    {"id": "左前脚", "side": "left", "at": 25, "width": 24, "length": 13.5},
+    {"id": "右前脚", "side": "right", "at": 25, "width": 24, "length": 9},
+    {"id": "左翅", "side": "left", "at": 78, "width": 48, "length": 18, "sweep": 6},
+    {"id": "右翅", "side": "right", "at": 78, "width": 48, "length": 12},
+    {"id": "左後脚", "side": "left", "at": 130, "width": 32, "length": 13.5},
+    {"id": "右後脚", "side": "right", "at": 130, "width": 32, "length": 9},
+    {"id": "尾", "side": "bottom", "at": 85, "width": 36, "length": 12}
+  ]
+}
