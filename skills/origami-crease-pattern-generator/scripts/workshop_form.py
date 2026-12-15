@@ -243,9 +243,9 @@ def proposals(subject):
 
 def score(subject, report, state):
     """Read independently checked endpoints and the solver's contour, not the specification."""
-    _, _, w, h, rows = subject
+    if report.get("frame") == "Body top left, positive right and down":
+        return measured_score(subject, report, state, lambda q: q)
     meta = report["material"]
-    x, y = meta["body"]
     f = state["fold"]
     images = {tuple(p): q for p, q in zip(f["V"], f["Vf"])}
     a, b, c, _ = [images[tuple(p)] for p in meta["anchors"]]
@@ -255,6 +255,14 @@ def score(subject, report, state):
     def local(pt):
         return ((pt[0] - a[0]) * sx, (pt[1] - a[1]) * sy)
 
+    return measured_score(subject, report, state, local)
+
+
+def measured_score(subject, report, state, local):
+    """Use a body-relative view of the observed outline and material roots."""
+    _, _, w, h, rows = subject
+    x, y = report["material"]["body"]
+    f = state["fold"]
     actual = Polygon(
         [(u + (w - x) / 2, v + (h - y) / 2) for u, v in map(local, report["outline"])]
     )
@@ -300,11 +308,11 @@ def score(subject, report, state):
     }
 
 
-def attempt(subject, item, out, source, timeout):
+def attempt(subject, item, out, source, timeout, *, fine=False):
     path = Path(out)
     result = {**item}
     try:
-        report = compose(item["spec"], path, source, timeout=timeout)
+        report = compose(item["spec"], path, source, timeout=timeout, fine=fine)
         result.update(
             status="verified", **score(subject, report, load(path / "state.json"))
         )

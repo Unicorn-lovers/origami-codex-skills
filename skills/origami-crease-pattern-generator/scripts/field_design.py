@@ -230,7 +230,7 @@ def signature(lines):
     return sorted((m, *sorted(((x, y), (u, v)))) for m, x, y, u, v in lines)
 
 
-def solve(src, folder, key, graph, *, timeout=60):
+def solve(src, folder, key, graph, *, timeout=60, fine=False):
     initial = folder / (key + ".fold")
     result = folder / (key + ".json")
     save(initial, graph)
@@ -241,6 +241,7 @@ def solve(src, folder, key, graph, *, timeout=60):
             str(src),
             str(initial),
             str(result),
+            *(["fine"] if fine else []),
         ],
         check=True,
         timeout=timeout,
@@ -278,9 +279,9 @@ def build(design, folder, source, *, timeout=60):
     return report
 
 
-def fixed_state(unassigned, folder, source, *, timeout):
+def fixed_state(unassigned, folder, source, *, timeout, fine=False):
     """Require local validity and a second solver witness with every crease fixed."""
-    state = solve(source, folder, "search", unassigned, timeout=timeout)
+    state = solve(source, folder, "search", unassigned, timeout=timeout, fine=fine)
     lines = list(rows(state["fold"]))
     cp = folder / "candidate.cp"
     cp.write_text(
@@ -298,7 +299,7 @@ def fixed_state(unassigned, folder, source, *, timeout):
     fixed = Graph()
     for m, x, y, u, v in lines:
         fixed.add((x, y), (u, v), " BMV"[m])
-    verified = solve(source, folder, "state", fixed.fold(), timeout=timeout)
+    verified = solve(source, folder, "state", fixed.fold(), timeout=timeout, fine=fine)
     require(
         signature(rows(verified["fold"])) == signature(lines),
         "fixed solution changed CP",

@@ -3,11 +3,23 @@ import fs from "node:fs";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
 
-const [root, input, output] = process.argv.slice(2);
+const [root, input, output, precision] = process.argv.slice(2);
 globalThis.onmessage = null;
 let reply;
 globalThis.postMessage = m => { if (m.type === "end") reply = m; };
 await import(pathToFileURL(path.join(root, "src", "compute.js")));
+// For dense fans the default auto epsilon may merge distinct short segments.
+// Use the pinned intersection routine at a capped tolerance in this process only.
+// The layer constraints and fixed-assignment checks are unchanged.
+if (precision === "fine") {
+  const { X } = await import(pathToFileURL(path.join(root, "src", "conversion.js")));
+  const { M } = await import(pathToFileURL(path.join(root, "src", "math.js")));
+  X.L_2_V_EV_EL = lines => {
+    const d = M.min_line_length(lines);
+    const i = Math.max(3, Math.ceil(Math.log2(d / 1e-7)));
+    return [...X.L_eps_2_V_EV_EL(lines, d / 2 ** i), i];
+  };
+}
 function request(type, ...args) {
   reply = null;
   globalThis.onmessage({data: {type, args}});

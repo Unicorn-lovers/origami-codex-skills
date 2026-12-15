@@ -1,0 +1,16 @@
+{
+  "forks": [
+    {"at": 32.0, "width": 42, "top": {"id": "左顎", "inset": [9, 9], "length": 18, "tips": [{"id": "左外歯", "width": 6, "length": 4.5, "offset": -8.5}, {"id": "左中歯", "width": 6, "length": 3.75, "offset": 0}, {"id": "左内歯", "width": 6, "length": 4.5, "offset": 8.5}]}, "bottom": {"id": "左尾", "inset": [6, 6], "length": 12, "tips": [{"id": "左尾外歯", "width": 6, "length": 4.5, "offset": -8.5}, {"id": "左尾中歯", "width": 6, "length": 4.5, "offset": 8.5}]}},
+    {"at": 88.0, "width": 42, "top": {"id": "右顎", "inset": [9, 9], "length": 18, "tips": [{"id": "右外歯", "width": 6, "length": 4.5, "offset": 8.5}, {"id": "右中歯", "width": 6, "length": 3.75, "offset": 0}, {"id": "右内歯", "width": 6, "length": 4.5, "offset": -8.5}]}, "bottom": {"id": "右尾", "inset": [6, 6], "length": 12, "tips": [{"id": "右尾外歯", "width": 6, "length": 4.5, "offset": 8.5}, {"id": "右尾中歯", "width": 6, "length": 4.5, "offset": -8.5}]}}
+  ],
+  "height": 140,
+  "corners": [8, 8],
+  "sides": [
+    {"id": "左前脚", "side": "left", "at": 30, "width": 25, "length": 20},
+    {"id": "左中脚", "side": "left", "at": 70, "width": 25, "length": 20},
+    {"id": "左後脚", "side": "left", "at": 110, "width": 25, "length": 20},
+    {"id": "右前脚", "side": "right", "at": 30, "width": 25, "length": 20},
+    {"id": "右中脚", "side": "right", "at": 70, "width": 25, "length": 20},
+    {"id": "右後脚", "side": "right", "at": 110, "width": 25, "length": 20}
+  ]
+}

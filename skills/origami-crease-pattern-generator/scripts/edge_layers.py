@@ -151,3 +151,21 @@ def check_layers(state: dict) -> dict:
         return _audit(state)
     except (TypeError, KeyError, IndexError, OverflowError, GEOSException) as exc:
         raise ValueError(f"invalid layer witness: {exc}") from exc
+
+
+def check_square(state):
+    """A projection and an order witness alone cannot certify the material boundary."""
+    from field_design import EPS, HALF, SIZE
+    from shapely import box
+
+    layers = check_layers(state)
+    f = state["fold"]
+    pieces = [Polygon([f["V"][i] for i in face]) for face in f["FV"]]
+    square = box(-HALF, -HALF, HALF, HALF)
+    _require(
+        abs(layers["layer_weighted_area"] - SIZE**2) < EPS
+        and abs(math.fsum(p.area for p in pieces) - square.area) < EPS
+        and union_all(pieces).symmetric_difference(square).area < EPS,
+        "square material changed",
+    )
+    return layers

@@ -18,6 +18,24 @@ python3 scripts/world_model.py work/parts/candidate.cp --state work/parts/state.
 - 余白を d、蛇腹幅を w とする。原紙上で根の一端から紙端の先端までの辺方向のずれは a = w/2 − sweep。両根から外側へ取る幅を d²/a と d²/(w−a) にすると、各根で内外の斜線が直交する。これで余白と根幅を別々に選べる。隣の筋に当たる場合は位置や傾きに戻る。
 - 同じ辺で短い部位は、希望する長さ L で胴に平行な直線を引き、そこを覆う全ての面から原紙へ折り筋を戻す。d/2 < L < d に限る。元の先端は胴から 2L−d の位置に戻り、幅 w(1−L/d) の平らな先が残る。例えば右角は根幅32、余白16、張り出し12で先の幅が8になる。
 
+## 複数のカドと分岐を設計する
+
+まず[部位の寸法](workshop.md#新しい題材を渡す)を一件の `subject.json` にする。左右対称の部位でも、どちらを手前に出すか、どこで曲げるかは分けて決める。次の例の後半は、上に左右各三つの歯、下に各二つの尾先、横に六脚を持つ空想の甲虫の基本形。
+
+```sh
+python3 scripts/flap_design.py subject.json work/plan --flat-folder-dir "$ROOT"
+python3 scripts/branch_fold.py assets/composition/antlers.json work/beetle --flat-folder-dir "$ROOT"
+python3 scripts/articulate.py work/beetle assets/composition/stance.json work/beetle/pose.fold --arch y -8
+```
+
+- 自動配置では、同じ帯を使える対向部位と独立に置く組合せを両方試す。中心に先を置く扇では外側の斜線に必要な幅は 2d²/w。d/w が √3/2 を超えると側面が三角形の根からはみ出す。紙端と隣の扇の間隔を逆算し、根幅を部位ごとに選ぶ。軸ごとに紙の消費量と形の誤差が異なる案を残して組み合わせる。探索範囲内で候補が足りなければ従来の配置も試す。
+- 実測で外れた部位は、先に太く深く取って束を絞る案を試す。初めの根幅 W を w にするとき、中心の両側 (W−w)/4 に平行な筋を戻す。この方式では w ≥ W/3 が必要。胴も W−w 縮み、帯の先の部位が動く。反対の根を半端に巻き込む場合は中止。既存の山谷を保ち、追加の筋と層順を解き直す。手動なら `python3 scripts/narrow_flap.py 元の設計フォルダ 部位名 仕上げ根幅 出力先 --flat-folder-dir "$ROOT"`。入力は通常の配置の検証済みフォルダ。厚くなりすぎる場合は絞る前の案も残す。
+- `case.json` の `best` が採用した `trial-番号`。未解決なら null。`-base` は絞る前の検証。最大試行数は `--budget`、局所修正を外すには `--no-repair`。基準は[従来の適合判定](workshop.md#新しい題材を渡す)と共通。自動配置と絞り込みでは交点判定の許容差を最大 1e−7 に抑え、元の各面の和集合も正方形と照合する。試行数が同じでも計算量は異なる。
+- 枝の本数と親子関係が重要なら[分岐例](../assets/composition/antlers.json)を使う。子の `offset` は親の中心からのずれ、`inset` は幹の両肩を内側に寄せる量。子を作った後の面に幹を置き、全ての面で筋を原紙に戻す。上辺・下辺の二段まで。同じ辺の幹は同じ深さを使う。通常配置から自動で枝を推定する処理はない。
+- [姿勢](../assets/composition/stance.json)では部位ごとに「根からの距離の比、追加の角度」の組を順に置く。正の角度で手前に持ち上がる。親の角度は枝先にも加わる。直付けの脚は接地高 `ground`、進む距離 `run`、関節の位置の比 `joint` から二つの角度を逆算できる。`--arch` は根を横切らない所で胴の両端を曲げる。出力 FOLD は立体姿勢と対応する原紙を含む。面の距離・面積・継ぎ目を検査する。接地は静止姿勢の条件で、安定性、途中の衝突、厚み、実紙での折り順は未確認。
+
+部位の長さと接続を先に決める考え方は [TreeMaker](https://langorigami.com/article/treemaker/)、紙の配分は [Box Pleating Studio](https://github.com/bp-studio/box-pleating-studio)、形と角度を組み替えて修正する過程は[神谷哲史氏の講演記録](https://www.scsk.jp/event/2014/20141219_2-ar.html)を参照した。ここで使う扇と戻り区間は設計方法の一例。技法の新規性は未確認。
+
 ## 検査の読み方
 
 `candidate.cp` の保存座標で頂点を検査し、山谷を固定して再計算する。`local.json` は頂点の結果、`state.json` は一つの静的な層順。`report.json` が生成された場合のみ、面ごとの等長性、層の整合、原紙上の根と先端の対応、投影した輪郭全体と指定形の一致まで確認できた。`material.parts` の元の先端、`projected` の `material_tip` と輪郭上の `end` を区別する。二つ目のコマンドで[展開図からの予測](world-model.md)とも照合できる。

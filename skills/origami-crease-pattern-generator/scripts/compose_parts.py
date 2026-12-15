@@ -9,7 +9,7 @@ from pathlib import Path
 
 from creative_design import load, save
 from dotfold import FLAT_REV, verify_flat
-from edge_layers import check_layers
+from edge_layers import check_layers, check_square
 from field_design import (
     EPS,
     HALF,
@@ -263,15 +263,17 @@ def verify_shape(f, meta, parts):
     }
 
 
-def compose(spec, folder, source, *, timeout=30):
+def compose(spec, folder, source, *, timeout=30, fine=False):
     source = verify_flat(source)
     graph, meta = layout(spec)
     folder.mkdir(parents=True, exist_ok=False)
     if meta["foldbacks"]:
-        base = solve(source, folder, "base", graph, timeout=timeout)
+        base = solve(source, folder, "base", graph, timeout=timeout, fine=fine)
+        if fine:
+            check_square(base)
         graph = foldback(base["fold"], meta)
-    cp, state = fixed_state(graph, folder, source, timeout=timeout)
-    layers = check_layers(state)
+    cp, state = fixed_state(graph, folder, source, timeout=timeout, fine=fine)
+    layers = check_square(state) if fine else check_layers(state)
     require(abs(layers["layer_weighted_area"] - SIZE**2) < EPS, "paper area differs")
     report = {
         "design": spec,
@@ -281,6 +283,8 @@ def compose(spec, folder, source, *, timeout=30):
         "layers": layers,
         **verify_shape(state["fold"], meta, spec["parts"]),
     }
+    if fine:
+        report["intersection_tolerance_cap"] = 1e-7
     save(folder / "report.json", report)
     return report
 
