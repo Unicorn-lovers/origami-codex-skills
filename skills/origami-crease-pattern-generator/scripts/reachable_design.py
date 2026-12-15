@@ -1,0 +1,549 @@
+"""Design coupled fans with a replay from the square for the same named parts."""
+
+import argparse
+import math
+import time
+from itertools import combinations, product
+from pathlib import Path
+from statistics import mean
+
+from compose_parts import layout
+from create_origami import FAILURES, finish
+from creative_design import load, save
+from dotfold import verify_flat
+from economy import _select
+from fan_finish import refine
+from fan_motion import configure, replay
+from field_design import require
+from layer_budget import inspect
+from practice_search import digest
+from subject_form import brief
+from workshop_form import SIDES, check, classify, score
+
+
+def match(rows, axis):
+    """Pair ordered opposite stations. Missing projections become tucked tabs."""
+    a, b = [sorted((r for r in rows if r[1] == s), key=lambda r: r[2]) for s in axis]
+    if len(a) < len(b):
+        a, b = b, a
+    if not a:
+        return []
+    require(len(a) <= 10, "more than ten stations on one axis")
+
+    def difference(ix):
+        return sum(
+            3 * abs(a[j][2] - r[2]) + abs(math.log(a[j][3] / r[3])) * 0.18
+            for j, r in zip(ix, b)
+        )
+
+    idx = min(combinations(range(len(a)), len(b)), key=difference)
+    pairs = dict(zip(idx, b))
+    return [[r] + ([pairs[i]] if i in pairs else []) for i, r in enumerate(a)]
+
+
+def choices(groups, axis):
+    if not groups:
+        return [(0, 0, [0, 0])]
+    sides = {p[1] for g in groups for p in g}
+    opts = []
+    for w in [*range(12, 73, 4), 80, 88, 96, 104, 112]:
+        if (3 * len(groups) + 0.15) * w > 400:
+            continue
+        for d in [w / 2, 0.75 * w]:
+            opts.append((w, d, [d if s in sides else 0 for s in axis]))
+    return opts
+
+
+def _band(groups, opt, axis, idx, span, margins, first, thin):
+    """Fit stations with reserves for the other bank and for the sweeping edge."""
+    if not groups:
+        return 0, [], {}, []
+    w, d, active = opt
+    extent = max(w / 2, 2 * d * d / w - w / 2)
+    pitch = 2 * extent + 2
+    start = math.ceil(extent + (margins[0] if idx != first else 0) + 1)
+    stop = math.floor(span - extent - (margins[1] if idx != first else 0) - 1)
+    if start + pitch * (len(groups) - 1) > stop:
+        return
+    pieces = []
+    tuck = {}
+    cost = 0
+    rows = []
+    # Equal and opposite projections use the same material interval.
+    targets = [span * mean(r[2] for r in g) for g in groups]
+    for j in range(len(groups) - 1, 0, -1):
+        diff = max(0, (targets[j - 1] + pitch - targets[j]) / 2)
+        targets[j - 1] -= diff
+        targets[j] += diff
+    for j, g in enumerate(groups):
+        at = max(
+            start,
+            min(round(targets[j]), math.floor(stop - (len(groups) - j - 1) * pitch)),
+        )
+        start = math.ceil(at + pitch)
+        rows.append((idx, at, w, g))
+        for side, depth in zip(axis, active):
+            if not depth:
+                continue
+            goal = next((r for r in g if r[1] == side), None)
+            if goal:
+                name, _, u, width, length = goal
+                reach = min(
+                    [depth, 0.875 * depth, 0.75 * depth, 0.625 * depth],
+                    key=lambda x: abs(x - length) + (0.1 * length if x != depth else 0),
+                )
+                if reach != depth:
+                    tuck[name] = reach
+                errors = [
+                    abs(w / width - 1),
+                    abs(reach / length - 1),
+                    3.125 * abs(at / span - u),
+                ]
+                price = 1.15 if name in thin else 1
+                cost += price * (
+                    0.87 * (max(errors) > 0.25) + 0.34 * sum(min(1, x) for x in errors)
+                )
+            else:
+                name = f"__return_{side}_{j}"
+                tuck[name] = 0
+            pieces.append(
+                {"id": name, "side": SIDES[side], "at": at, "width": w, "length": depth}
+            )
+    return cost + len(tuck) * 0.07, pieces, tuck, rows
+
+
+def _banks(groups, axis, thin):
+    """Allocate the two margins independently around common pleat widths.
+
+    A common strip angle does not imply equal angles on opposite margins.
+    Precompute choices for a narrowing pleat at each station. Its actual
+    benefit also depends on the final span and displaced neighbours.
+    """
+    profiles = []
+    if not groups:
+        return [((0, 0, [0, 0]), {})]
+    for w, d, active in choices(groups, axis):
+        depths = [active]
+        if all(active) and d == w * 0.75:
+            depths.extend(([w / 2, d], [d, w / 2]))
+        for edge in depths:
+            offer = {}
+            for j, group in enumerate(groups):
+
+                def loss(final, group=group, w=w, edge=edge):
+                    error = 0
+                    for name, s, _, width, length in group:
+                        r = edge[axis.index(s)] / length
+                        gap = abs(final / width - 1)
+                        error += (1.25 if name in thin else 1) * (
+                            (0.75 <= r <= 2 and gap > 0.25) + 0.3 * min(1, gap)
+                        )
+                    return error
+
+                # A 3:2 ray intersects an offset at thirds. Choose a grid
+                # where both crossings have finite decimal coordinates.
+                step = 2.25 if d > w / 2 else 1
+                if d > w / 2 and w % 12:
+                    continue
+                final = min(
+                    (w - step * k for k in range(int(2 * w / (3 * step)) + 1)), key=loss
+                )
+                if loss(w) - loss(final) > 0.63:
+                    offer[j] = final
+            profiles.append(((w, d, edge), offer))
+    return profiles
+
+
+def _tailor(groups, axis, index, bank, span, margins, first, thin):
+    """Reserve the displaced width before positioning any shared roots."""
+    opt, offer = bank
+    w, d, edge = opt
+    preliminary = _band(groups, opt, axis, index, span, margins, first, thin)
+    if not preliminary:
+        return []
+    _, pieces, tuck, rows = preliminary
+    extent = max(w / 2, 2 * d * d / w - w / 2) if w else 0
+    pitch = 2 * extent + 2
+    high = math.floor(span - extent - (margins[1] if index != first else 0) - 1)
+    results = []
+    for count in range(min(2, len(offer)) + 1):
+        for chosen in combinations(offer, count):
+            total = sum(w - offer[j] for j in chosen)
+            end = span - total
+            if end < 40:
+                continue
+            low = math.ceil(extent + (margins[0] if index != first else 0) + 1)
+            debt = 0
+            cost = 0
+            updated = []
+            rails = []
+            for j, (_, base, _, group) in enumerate(rows):
+                final = offer[j] if j in chosen else w
+                shift = debt + (w - final) / 2
+                target = sum(row[2] for row in group) / len(group)
+                right = math.floor(high - (len(rows) - j - 1) * pitch)
+                at = (
+                    max(low, min(round(target * end + shift), right)) if total else base
+                )
+                low = math.ceil(at + pitch)
+                if w > final:
+                    rails.append([index, at, w, final])
+                debt += w - final
+                for name, side, u, width, length in group:
+                    reach = tuck.get(name, edge[axis.index(side)])
+                    err = (
+                        abs(final / width - 1),
+                        abs(reach / length - 1),
+                        abs((at - shift) / end - u) * 3.125,
+                    )
+                    cost += (1.25 if name in thin else 1) * (
+                        (max(err) > 0.25) + 0.29 * sum(min(1, z) for z in err)
+                    )
+                n = sum(bool(k) for k in edge)
+                updated.extend(dict(p, at=at) for p in pieces[j * n : j * n + n])
+            results.append(
+                (cost + 0.09 * len(tuck) + 0.57 * count, end, updated, tuck, rails)
+            )
+    return results
+
+
+def coupled(subject, thin):
+    """Fit the projected body and the two opposed banks together."""
+    from functools import lru_cache
+
+    axes = ("TB", "LR")
+    groups = [match(subject[4], axis) for axis in axes]
+    profiles = [_banks(g, a, thin) for g, a in zip(groups, axes)]
+    n = len(subject[4])
+
+    @lru_cache(None)
+    def fit(i, key, margins, first):
+        bank = profiles[i][key]
+        span = 400 - 2 * len(groups[i]) * bank[0][0] - sum(margins)
+        if span < 40:
+            return []
+        return _tailor(groups[i], axes[i], i, bank, span, margins, first, thin)
+
+    for x, y in product(*[range(len(p)) for p in profiles]):
+        opt = [profiles[i][j][0] for i, j in enumerate((x, y))]
+        for first in range(2):
+            if not groups[first]:
+                continue
+            pairs = [
+                fit(i, j, tuple(opt[1 - i][2]), first) for i, j in enumerate((x, y))
+            ]
+            for a, b in product(*pairs):
+                rails = a[4] + b[4]
+                # Crossing two compression bands multiplies the local stack
+                # by nine. Retain parallel bands and an uncompressed option.
+                if a[4] and b[4]:
+                    continue
+                body = [a[1], b[1]]
+                pressure = sum(max(0, 2 * d / w - 1) for w, d, _ in opt if w)
+                loss = sum(abs(v / u - 1) for v, u in zip(body, subject[2:4]))
+                yield {
+                    "spec": {"parts": a[2] + b[2]},
+                    "body": body,
+                    "first": first,
+                    "rails": rails,
+                    "tuck": {**a[3], **b[3]},
+                    "pressure": pressure,
+                    "cost": a[0] + b[0] + 0.66 * n * loss + 0.18 * pressure,
+                }
+
+
+def paired_options(parts, width, height, thin):
+    axes = ["TB", "LR"]
+    groups = [match(parts, axis) for axis in axes]
+    pool = []
+    for x, y in product(*(choices(g, a) for a, g in zip(axes, groups))):
+        size = [
+            400 - 2 * len(g) * o[0] - sum(other[2])
+            for g, o, other in zip(groups, (x, y), (y, x))
+        ]
+        if min(size) < 40:
+            continue
+        for first in range(2):
+            if not groups[first]:
+                continue
+            bands = [
+                _band(g, opt, axis, i, sz, margins, first, thin)
+                for i, (g, opt, axis, sz, margins) in enumerate(
+                    zip(groups, (x, y), axes, size, (y[2], x[2]))
+                )
+            ]
+            if not all(bands):
+                continue
+            spec = {"parts": bands[0][1] + bands[1][1]}
+            tuck = {**bands[0][2], **bands[1][2]}
+            penalty = sum(b[0] for b in bands)
+            n = len(parts)
+
+            def loss(dims, n=n):
+                return (
+                    sum(abs(1 - v / u) for v, u in zip(dims, [width, height]))
+                    * 0.78
+                    * n
+                )
+
+            pressure = sum(max(0, 2 * d / w - 1) for w, d, _ in (x, y) if w)
+            cost = penalty + loss(size) + 0.24 * pressure
+            base = {
+                "spec": spec,
+                "first": first,
+                "tuck": tuck,
+                "rails": [],
+                "cost": cost,
+                "pressure": pressure,
+                "body": size,
+            }
+            pool.append(base)
+            for i, at, w, g in bands[0][3] + bands[1][3]:
+                final = max(math.ceil(w / 3), round(mean(k[3] for k in g)))
+                if (x, y)[i][1] != w / 2:
+                    if w % 12:
+                        continue
+                    # Both inverse intersections on a 3:2 slope must be
+                    # representable as finite decimals on the source CP.
+                    wanted = final
+                    final = min(
+                        (w - 2.25 * k for k in range(1, 1 + int(w * 2 / 6.75))),
+                        key=lambda a, t=wanted: abs(a - t),
+                    )
+                if final >= 0.88 * w:
+                    continue
+                dims = size.copy()
+                dims[i] -= w - final
+                saving = 0
+                for k, s, pos, target, reach in g:
+                    d = (x, y)[i][1]
+                    l = tuck.get(k, d)
+                    saving += 0.4 * (
+                        min(1, abs(w / target - 1)) - abs(final / target - 1)
+                    )
+                    if abs(l / reach - 1) <= 0.25 and abs(
+                        final / target - 1
+                    ) <= 0.25 < abs(w / target - 1):
+                        saving += 0.88
+                if saving > 0.4:
+                    pool.append(
+                        dict(
+                            base,
+                            rails=[[i, at, w, final]],
+                            body=dims,
+                            cost=penalty + loss(dims) + 0.54 - saving + 0.24 * pressure,
+                        )
+                    )
+    return pool
+
+
+def propose(subject, thin=None, *, paired=False):
+    check(subject)
+    _, _, width, height, parts = subject
+    thin = set(thin if thin is not None else [k for k, _, _, w, l in parts if l > w])
+    if not paired:
+        pool = list(coupled(subject, thin))
+    else:
+        pool = paired_options(parts, width, height, thin)
+    # Different priorities get their own trial; do not spend every attempt
+    # on nearly identical stiff returns.
+    seen = set()
+    modes = [
+        ("form", lambda x: x["cost"]),
+        (
+            "light",
+            lambda x: (
+                x["cost"]
+                + 0.32 * len(x["tuck"])
+                + 0.35 * x["pressure"]
+                + 10 * len(x["rails"])
+            ),
+        ),
+        (
+            "access",
+            lambda x: (
+                x["pressure"]
+                + x["cost"] * 0.18
+                + len(x["rails"])
+                + 0.25 * len(x["tuck"])
+            ),
+        ),
+    ]
+    for index, (mode, price) in enumerate(modes + [modes[0]]):
+        for item in sorted(pool, key=price):
+            key = digest([item["spec"], item["rails"], item["tuck"]])
+            if key in seen:
+                continue
+            try:
+                _, meta = layout(item["spec"])
+                # On the last pass, opposite, simultaneous edge returns
+                # need separate landing space on a common unbroken panel.
+                # If they meet with equal depth, z cannot determine order.
+                i = item["first"]
+                sides = (("left", "right"), ("top", "bottom"))[i]
+                d, e = (meta["depths"][s] for s in sides)
+                if not paired and d == e and d + e > meta["body"][i]:
+                    continue
+            except ValueError:
+                continue
+            seen.add(key)
+            yield dict(item, priority=mode)
+            if index < len(modes):
+                break
+
+
+def make(item, b, path, source, timeout=12, thin=None, allow=None):
+    subject = b["subject"]
+    path = Path(path)
+    path.mkdir(parents=True)
+    save(path / "plan.json", item)
+    extra = item["tuck"] or item["rails"]
+    base = path / "base" if extra else path
+    if extra:
+        base.mkdir()
+    row = dict(
+        item,
+        status="unresolved",
+        physical="unknown",
+        aesthetic="unknown",
+        motion="unknown",
+    )
+    stage = "base"
+    try:
+        r = configure(item["spec"], base, source, first=item["first"], timeout=timeout)
+        require(not r["order_errors"], "layer witness disagrees with collapse")
+        stage = "packet"
+        if extra:
+            r = refine(base, path, source, item["tuck"], item["rails"], timeout)
+        require(
+            set(r["projected"]) == {p[0] for p in subject[4]}, "lost requested part"
+        )
+        metrics = score(subject, r, load(path / "state.json"))
+        row.update(
+            **metrics, flat="verified", layer_budget=inspect(path, subject, thin, allow)
+        )
+        stage = "finish"
+        result = finish(path, b, r, 3)
+        save(path / "finish.json", result)
+        require(
+            result.get("sweep", {}).get("status") == "separated",
+            "finishing turns unresolved",
+        )
+        stage = "replay"
+        proof = replay(path, base, item["first"])
+        row.update(
+            status="verified",
+            motion=proof["motion"],
+            frames=proof["frames"],
+            max_distance_error=proof["max_distance_error"],
+        )
+    except FAILURES as exc:
+        kind, reason = classify(exc, path)
+        row.update(stage=stage, kind=kind, reason=reason)
+    save(path / "trial.json", row)
+    return row
+
+
+def design(
+    b, out, source, budget=3, timeout=12, thin=None, allow=None, *, paired=False
+):
+    require(1 <= budget <= 30, "budget 1..30")
+    source = verify_flat(Path(source))
+    out = Path(out)
+    out.mkdir(parents=True)
+    save(out / "brief.json", b)
+    start = time.monotonic()
+    rows = []
+    case = {
+        "subject": b["subject"],
+        "trials": rows,
+        "budget": budget,
+        "best": None,
+        "pareto": [],
+    }
+    check(b["subject"])
+    names = {r[0] for r in b["subject"][4]}
+    require((set(thin or ()) | set(allow or ())) <= names, "unknown part")
+    proposals = propose(b["subject"], thin, paired=paired)
+    case["paired_depths"] = paired
+    retry = None
+    for i in range(budget):
+        item = retry or next(proposals, None)
+        if not item:
+            break
+        if i == 0:
+            case["planning_s"] = time.monotonic() - start
+        row = make(item, b, out / f"trial-{i}", source, timeout, thin, allow)
+        retry = None
+        if row["status"] != "verified" and "repair" not in row:
+            if (
+                row["stage"] == "base"
+                and len({v["side"] in ("left", "right") for v in item["spec"]["parts"]})
+                > 1
+            ):
+                retry = dict(
+                    item, first=1 - item["first"], repair="change axis order", parent=i
+                )
+            elif item["rails"]:
+                dims = item["body"].copy()
+                for ix, _, w, t in item["rails"]:
+                    dims[ix] += w - t
+                retry = dict(item, rails=[], body=dims, repair="release band", parent=i)
+        row["finished_s"] = time.monotonic() - start
+        rows.append(row)
+        case["best"], case["pareto"] = _select(case, False)
+        if case["pareto"]:
+
+            def shape(k):
+                return rows[k]["parts"] + rows[k]["iou"]
+
+            def light(k):
+                stats = rows[k]["layer_budget"]
+                return stats["peak"], stats["concentration"], stats["fragile_peak"]
+
+            def handling_cost(k):
+                order = load(out / f"trial-{k}" / "order.json")
+                turns = order["packet_turns"]
+                peaks = [a["closed"]["peak"] for a in order["fan_passes"] + turns]
+                return (
+                    max(peaks),
+                    -min((a["access"]["radius"] for a in turns), default=400),
+                    len(turns),
+                )
+
+            case["priorities"] = {
+                "form": max(case["pareto"], key=shape),
+                "light": min(case["pareto"], key=light),
+                "access": min(case["pareto"], key=handling_cost),
+            }
+        save(out / "case.json", case)
+    case["status"] = "verified" if case["best"] is not None else "unresolved"
+    save(out / "case.json", case)
+    return case
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("name")
+    p.add_argument("out", type=Path)
+    p.add_argument("--brief", type=Path)
+    p.add_argument("--paired", action="store_true")
+    p.add_argument("--compare", action="store_true")
+    p.add_argument("--style", default="natural")
+    p.add_argument("--family")
+    p.add_argument("--flat-folder-dir", type=Path, required=True)
+    p.add_argument("--budget", type=int, default=3)
+    a = p.parse_args()
+    b = load(a.brief) if a.brief else brief(a.name, a.family, a.style)
+    require(b["subject"][1] == a.name, "title mismatch")
+    path = a.out / "motion" if a.compare else a.out
+    intent = {k: b[k] for k in ("thin", "allow") if k in b}
+    result = design(b, path, a.flat_folder_dir, a.budget, paired=a.paired, **intent)
+    if a.compare:
+        from economy import plan
+
+        static = plan(
+            b["subject"], a.out / "economy", a.flat_folder_dir, a.budget, **intent
+        )
+        print("economy", static["best"], static["pareto"])
+    print(result["best"], result["pareto"])

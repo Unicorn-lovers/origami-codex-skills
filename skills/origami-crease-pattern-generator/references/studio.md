@@ -33,6 +33,22 @@ python3 scripts/create_origami.py '滑空するツバメ' work/fork --brief work
 
 [神谷哲史の制作記](https://www.folders.jp/g/2008/0815.html)にある、大きな尾に厚みを引き受けさせ他の部位に余裕を作る判断を参考にする。内部案は全体が厚くなるため、同じ効果が出たとは扱わない。[小松英夫のライオン](https://komatsu.origami.jp/gallery/lion.html)のように、別の部位に構造を移す場合は、先の数と開く方向に加え、最終姿勢で外側になる紙も照合する。
 
+## 同じ作品で紙の配分と折り順を比べる
+
+```sh
+python3 scripts/reachable_design.py '滑空するツバメ' work/study --compare --budget 3 --flat-folder-dir "$ROOT"
+python3 scripts/unfold_search.py work/study/economy/trial-0 work/open --flat-folder-dir "$ROOT"
+python3 scripts/fan_motion.py work/study/motion/trial-0/candidate.cp work/recover --flat-folder-dir "$ROOT"
+```
+
+- 設計意図は上と同じ `--brief` で渡せる。薄く残す部位名を `thin`、厚みを引き受けられる部位名を `allow` に並べる。未指定なら長さが幅を超える部位を薄く扱う。枝を共有する設計は fork で別に確かめる。この経路は各先端を独立した突起として扱う。
+- `--compare` で同じ目標から静的な配分案 economy と、連動するひだを使う motion を別々に保存する。後者は上表の小品とは独立。片方が失敗しても他方の手順を転記しない。各 case.json の best は折衷案、pareto は形・投影面積・層数・集中で他案に一様に劣らない候補。motion の priorities では形、薄さ、途中の層とつまむ余地を優先した番号も読む。未解決なら trial.json の stage と reason に戻る。
+- [神谷哲史の展開図の読み方](https://www.folders.jp/t/text/cpc.html)を参考に、紙端の斜線対、対向するひだ、先の折り戻しを分ける。[領域の追加](https://www.folders.jp/uc/2021/790/)のように余りを他の部位に回す前に、同じ帯の反対端が何になるか調べる。左右で長さが違えば帯の両端の深さを変え、細く絞る幅を根の配置から先に引く。`--paired` で両端の深さを揃える比較案も作れる。絞りを外しても先端が読めるなら層と筋を節約する。
+- 全体の最大層数と、10層以上の箇所に入る紙の面積比を併記する。layer_budget の critique は厚い箇所の各層を原紙に戻し、近い筋を示す。原因の候補なので、根の位置や帯を一つだけ変え、反対側、輪郭、層順、途中の干渉を再検査する。顔や手先は局所の peak も守る。
+- unfold_search は展開図と state.json の層順から露出した束を開き、同じ山谷と層順を再生する。pose.fold があれば仕上げも別に照合する。試行の上限や同時折りで止まり得る。fan_motion は原紙の辺にそろった対称な扇を展開図だけから読み、軸順を変えて再計算する。追加の絞りなど未認識の筋があれば保留する。same_cp は山谷を含む線分一致で、姿勢は新たな提案。`--allow-reassignment` による山谷の変更は改案として保存する。
+- [四価頂点の半角関係](https://jocg.org/index.php/jocg/article/download/3094/2821/8367#page=8)を手掛かりに縁と帯を同時に動かす。order.json の fan_passes は一軸ごとに帯を交互に上下させる操作。次に +z 側から packet_turns の束を上げる。access の xy は姿勢の座標、contacts は束の原紙上の点、radius は投影内に収まる円の半径。closed は各操作の閉じた時点の推定最大層数。指が入る保証はない。最後に finish の局所回転を行う。path.fold は同じ原紙の面を各段階で追った標本で、フレームの線形補間は使わない。
+- continuous_model は無厚モデルでの数値検査。連動区間では面内距離と面対の分離を多項式で調べ、閉じる直前の上下を静的な層順と照合する。束の回転は露出と軸の片側条件、仕上げは掃引範囲で調べる。境界や同一平面の接触を許す。有限厚、保持、摩擦、実紙での折りやすさは別途観察する。
+
 ## どこからどこまで折れたか
 
 - candidate.cp、state.fold、state.json、report.json で原紙、平坦投影、静的な層順、部位の対応を追う。pose.fold は面を細分し距離と継ぎ目を確認した立体案。滑らかな曲面は複数の平面で近似する。

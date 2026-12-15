@@ -1,0 +1,562 @@
+"""Fold a field of coupled boundary fans on the actual material, one axis at a time."""
+
+import hashlib
+import math
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+from compose_parts import layout, verify_shape
+from creative_design import load, save
+from dotfold import FLAT_REV
+from edge_layers import check_square
+from field_design import Graph, clean, fixed_state, require, solve
+from shapely import Polygon
+
+
+def bands(spec, meta, axis):
+    """Recover the two longitudinal hinges, not their projected separation."""
+    sides = ("top", "bottom") if not axis else ("left", "right")
+    depths = [meta["depths"][s] for s in sides]
+    slots = {}
+    for p in spec["parts"]:
+        if p["side"] not in sides:
+            continue
+        require(not p.get("sweep"), "skew fan")
+        part = meta["parts"][p["id"]]
+        a, b = sorted(r[axis] for r in part["roots"])
+        slots.setdefault((a, b), []).append(p["side"])
+    require(
+        all(len(v) == sum(bool(d) for d in depths) for v in slots.values()),
+        "missing opposing fan",
+    )
+    return sorted(slots), depths
+
+
+def sweep(xy, axis, folds, t, sign=1, shortening=0, weights=None):
+    """tan(margin/2) = (sqrt(1+k²)-k) tan(strip/2), k=half width/depth."""
+    slots, depths = folds
+    q = np.c_[xy, np.zeros(len(xy))]
+    if not slots:
+        return q
+    main = next(d for d in depths if d)
+    beta = lambda b, d: d / (math.hypot(b, d) + b)
+    factors = []
+    x, y = xy[:, axis], xy[:, 1 - axis]
+    flips = np.ones(len(x)) * (-sign)
+    for j, (u, v) in enumerate(slots):
+        b = (v - u) / 2
+        k = beta(b, main)
+        rate = [beta(b, d) / k if d else 0 for d in depths]
+        if factors:
+            require(
+                np.max(np.abs(np.subtract(rate, factors))) < 1e-8,
+                "incompatible opposite rates",
+            )
+        factors = rate
+        theta = 2 * math.atan2(t, k * (1 - t))
+        amount = np.clip(x - u, 0, 2 * b)
+        q[:, axis] += (math.cos(theta) - 1) * amount
+        q[:, 2] += sign * (-1) ** j * math.sin(theta) * amount
+        if weights is not None:
+            weights[k][0][:, axis] += amount
+            weights[k][1][:, 2] += sign * (-1) ** j * amount
+        flips[x >= v - 1e-7] *= -1
+        flips[(x > u + 1e-7) & (x < v - 1e-7)] = 0
+    for d, s, r in zip(depths, (-1, 1), factors):
+        if d:
+            delta = np.maximum(s * y - (200 - d - (shortening if s > 0 else 0)), 0) * (
+                flips != 0
+            )
+            phi = 2 * math.atan2(r * t, 1 - t)
+            q[:, 1 - axis] += s * delta * (math.cos(phi) - 1)
+            q[:, 2] += flips * delta * math.sin(phi)
+            if weights is not None:
+                weights[1 / r][0][:, 1 - axis] += s * delta
+                weights[1 / r][1][:, 2] += flips * delta
+    return q
+
+
+def stages(spec, meta, first=0):
+    seq = []
+    for axis in (first, 1 - first):
+        f = bands(spec, meta, axis)
+        if f[0]:
+            seq.append((axis, f))
+    return seq
+
+
+def motion(f, seq):
+    xy = np.array(f["V"], float)
+    levels = []
+    shrink = 0
+    for axis, g in seq:
+
+        def sample(t, xy=xy, axis=axis, g=g, shrink=shrink):
+            return sweep(xy, axis, g, t, shortening=shrink)
+
+        count = len(xy)
+
+        def factory(n=count):
+            return np.zeros((2, n, 3))
+
+        sample.weights = defaultdict(factory)
+        sweep(xy, axis, g, 0.5, shortening=shrink, weights=sample.weights)
+        sample.rates = list(sample.weights)
+        levels.append(sample)
+        xy = sample(1)[:, :2]
+        shrink += sum((b - a) * 2 for a, b in g[0])
+    return levels
+
+
+def algebra(f, seq):
+    """Signed depth at closure on each moving plane; earlier stacks flip with later turns."""
+    levels = motion(f, seq)
+    heights = []
+    end = levels[-1](1)[:, :2]
+    for level in levels:
+        # Derivative with respect to 1/u at closure, u=tan(phi/2).
+        z = sum(2 * k * block[1][:, 2] for k, block in level.weights.items())
+        planes = []
+        for face in f["FV"]:
+            a = np.c_[end[face], np.ones(len(face))]
+            side = (
+                1
+                if Polygon(level(1)[face, :2]).exterior.is_ccw
+                == Polygon(end[face]).exterior.is_ccw
+                else -1
+            )
+            p = np.linalg.lstsq(a, z[face], rcond=None)[0]
+            require(max(abs(a @ p - z[face])) < 1e-5, "nonrigid depth field")
+            planes.append(p * side)
+        heights.append(np.array(planes))
+    return end, heights[::-1]
+
+
+def order(state, seq):
+    f = state["fold"]
+    end, depth = algebra(f, seq)
+    parity = [
+        Polygon(end[face]).exterior.is_ccw
+        != Polygon(np.array(f["V"])[face]).exterior.is_ccw
+        for face in f["FV"]
+    ]
+    polys = [Polygon(end[face]) for face in f["FV"]]
+    above = set()
+    for i, j, _ in state["orders"]:
+        p = polys[i].intersection(polys[j]).representative_point()
+        require(not p.is_empty, "mismatched projection")
+        for field in depth:
+            h = (field[i] - field[j]) @ [p.x, p.y, 1]
+            if abs(h) > 1e-5:
+                above.add((i, j) if h > 0 else (j, i))
+                break
+        else:
+            raise ValueError("inseparable depths")
+    marks = []
+    for pair in f["EF"]:
+        if len(pair) == 1:
+            marks.append("B")
+        else:
+            a, b = sorted(pair)
+            marks.append("M" if ((b, a) in above) != parity[a] else "V")
+    return above, marks, parity
+
+
+def configure(spec, folder, source, *, first=0, timeout=12):
+    graph, meta = layout(spec)
+    seq = stages(spec, meta, first)
+    initial = solve(source, folder, "initial", graph, timeout=timeout, fine=True)
+    f = initial["fold"]
+    above, marks, parity = order(initial, seq)
+    fixed = Graph()
+    for (a, b), m in zip(f["EV"], marks):
+        fixed.add(clean(f["V"][a]), clean(f["V"][b]), m)
+    cp, state = fixed_state(fixed.fold(), folder, source, timeout=timeout, fine=True)
+    layers = check_square(state)
+    f = state["fold"]
+    above, marks, parity = order(state, seq)
+    require(marks == f["EA"], "change of assignment")
+    inverted = parity[0] != f["Ff"][0]
+    require(
+        all((p != q) == inverted for p, q in zip(parity, f["Ff"])), "wrong orientation"
+    )
+    actual = {(j, i) if inverted else (i, j) for i, j, _ in state["orders"]}
+    if above != actual:
+        # The solver may return another layer arrangement. Test the full
+        # ordering predicted by the continuous motion as extra constraints.
+        from field_design import rows, signature
+
+        graph = load(folder / "state.fold")
+        graph["motion_orders"] = sorted(
+            (j, i) if inverted else (i, j) for i, j in above
+        )
+        retry = solve(source, folder, "constrained", graph, timeout=timeout, fine=True)
+        require(
+            signature(rows(retry["fold"])) == signature(rows(f)) and retry["fold"] == f,
+            "changed graph in order check",
+        )
+        layers = check_square(retry)
+        state = retry
+        actual = {(j, i) if inverted else (i, j) for i, j, _ in state["orders"]}
+        save(folder / "state.json", state)
+
+    report = dict(
+        design=spec,
+        material=meta,
+        cp_sha256=hashlib.sha256(cp.read_bytes()).hexdigest(),
+        flat_folder=FLAT_REV,
+        layers=layers,
+        **verify_shape(f, meta, spec["parts"]),
+        order_errors=len(above - actual),
+        changed=sum(
+            x != y for x, y in zip(initial["fold"]["EA"], order(initial, seq)[1])
+        ),
+        physical="unknown",
+        motion="unknown",
+    )
+    from narrow_flap import _frame, measure
+
+    _, vertices, poly = _frame(f, meta, meta["body"])
+    report.update(
+        source_design=spec,
+        body=meta["body"],
+        frame="Body top left, positive right and down",
+        outline=list(poly.exterior.coords),
+        projected=measure(poly, meta["body"], spec["parts"], meta["parts"], vertices),
+    )
+    save(folder / "report.json", report)
+    return report
+
+
+def handling(points, faces, original, moving=None):
+    """Estimate flat stack loads and a projected purchase on an exposed packet.
+
+    Independently polygonize the current material, not the final flat cells.
+    A disk in the projection is a handling cue, not a model of a finger.
+    """
+    import shapely as sh
+    from shapely.ops import polylabel
+
+    polys = sh.set_precision([Polygon(points[f, :2]) for f in faces], 1e-7)
+    boundaries = sh.union_all(sh.boundary(polys))
+    cells = sh.get_parts(sh.polygonize(sh.get_parts(boundaries)))
+    cells = cells[sh.area(cells) > 1e-5]
+    i, _j = sh.STRtree(polys).query(sh.point_on_surface(cells), predicate="within")
+    counts = np.bincount(i, minlength=len(cells))
+    require(abs(sh.area(cells) @ counts - 400**2) < 0.1, "missing intermediate paper")
+    info = {"peak": int(max(counts))}
+    if moving:
+        # Only the moving packet is exposed. The other layers directly under
+        # a return are not part of the grip.
+        cover = sh.union_all(polys[moving])
+        island = max(sh.get_parts(cover), key=lambda p: p.area)
+        center = polylabel(island, tolerance=0.25)
+        grip = np.array([center.x, center.y])
+        contacts = []
+        for fid in moving:
+            if not polys[fid].covers(center):
+                continue
+            ring = faces[fid]
+            mat = np.c_[points[ring, :2], np.ones(len(ring))]
+            inv = np.linalg.lstsq(mat, original[ring], rcond=None)[0]
+            contacts.append({"face": fid, "paper": (np.r_[grip, 1] @ inv).tolist()})
+        require(contacts, "no packet purchase")
+        info.update(
+            approach="+z",
+            xy=grip.tolist(),
+            radius=center.distance(island.boundary),
+            contacts=contacts,
+        )
+    return info
+
+
+def checked_order(base_dir, seq):
+    """Repeat the order test when replaying a stored plan."""
+    from articulate import _source
+
+    f, _, _, _ = _source(base_dir)
+    state = load(base_dir / "state.json")
+    above, marks, parity = order(state, seq)
+    inv = parity[0] != f["Ff"][0]
+    require(
+        marks == f["EA"]
+        and above == {(b, a) if inv else (a, b) for a, b, _ in state["orders"]},
+        "inconsistent base motion",
+    )
+    return state
+
+
+def replay(folder, base_dir, first=0, samples=12):
+    """Subdivide the source sheet just once and replay on those material IDs."""
+    from articulate import _source
+    from fan_finish import lift, move, plane
+    from finish_path import _paper
+    from panel_contact import screen
+    from sweep_check import triple_test
+
+    folder = Path(folder)
+    base = load(base_dir / "report.json")
+    require(base["order_errors"] == 0, "different layer order")
+    require(type(samples) is int and samples > 0, "need motion samples")
+    result = load(folder / "report.json")
+    f, _, _, digest = _source(folder)
+    model = load(folder / "pose.fold")
+    steps = load(folder / "pose.steps.json")
+    pose = load(folder / "pose.path.fold")
+    require(
+        steps["finish"] == "separated" and steps["cp_sha256"] == digest,
+        "unresolved finishing turns",
+    )
+    seq = stages(base["design"], base["material"], first)
+    raw_state = checked_order(base_dir, seq)
+    raw = raw_state["fold"]
+    require(
+        steps["pose_sha256"]
+        == hashlib.sha256((folder / "pose.fold").read_bytes()).hexdigest(),
+        "pose digest",
+    )
+    if result.get("operations"):
+        from fan_finish import correspondence
+
+        above, marks, _, parity = correspondence(
+            f, raw_state, base["material"], result["operations"]
+        )
+        inv = parity[0] != f["Ff"][0]
+        require(
+            marks == f["EA"]
+            and all(
+                above(i, j) != inv for i, j, _ in load(folder / "state.json")["orders"]
+            ),
+            "inconsistent packet motion",
+        )
+    else:
+        require(digest == base["cp_sha256"], "different base")
+    levels = motion(raw, seq)
+    original = np.array(model["file_frames"][0]["vertices_coords"])
+    faces = model["faces_vertices"]
+    mat, parents = lift(raw, original, faces)
+    origin = np.array([*base["material"]["anchors"][0], 0])
+    frames = []
+    checks = []
+    for (axis, g), func in zip(seq, levels):
+        check = triple_test(func, raw["FV"])
+        checks.append(dict(axis="xy"[axis], stations=g[0], margins=g[1], **check))
+        save(folder / "intervals.json", checks)
+        require(not check["unresolved"], "continuous separation unresolved")
+        for k in range(1, samples + 1):
+            points = func(k / samples)
+            hit = screen(points, raw["FV"])
+            require(not hit, f"transverse contact {hit[:1]} at {k}/{samples}")
+            frames.append(mat @ points - origin)
+        checks[-1].update(
+            strip_signs=[(-1) ** i for i in range(len(g[0]))],
+            closed=handling(frames[-1], faces, original),
+        )
+    xy = mat @ plane(raw, base["material"])
+    require(
+        np.max(abs(frames[-1] - np.c_[xy, np.zeros(len(xy))])) < 1e-6,
+        "fan closure mismatch",
+    )
+    end, _, folds, turns = move(xy, faces, result.get("operations", []))
+    for j, turn in enumerate(turns):
+        start = folds[4 * j - 1] if j else frames[-1]
+        turn["access"] = handling(start, faces, original, turn["moving_faces"])
+        turn["closed"] = handling(folds[4 * j + 3], faces, original)
+    frames += folds
+    flat = _paper(model, f)
+    require(
+        np.max(abs(flat[:, :2] - end)) < 1e-6
+        and np.max(abs(frames[-1] - pose["vertices_coords"])) < 1e-6,
+        "different flat endpoint",
+    )
+    before = len(frames)
+    frames.extend(np.array(frame["vertices_coords"]) for frame in pose["file_frames"])
+    require(np.max(abs(frames[-1] - model["vertices_coords"])) < 1e-6, "missed pose")
+    from itertools import combinations
+
+    a, b = np.array([e for face in faces for e in combinations(face, 2)]).T
+    history = np.array(frames)
+    target = np.linalg.norm(original[a] - original[b], axis=1)
+    error = float(
+        np.max(abs(np.linalg.norm(history[:, a] - history[:, b], axis=2) - target))
+    )
+    require(error < 1e-6, "material seam or length changed")
+    save(
+        folder / "path.fold",
+        {
+            "frame_classes": ["creasePattern"],
+            "vertices_coords": (original - origin[:2]).tolist(),
+            "edges_vertices": model["edges_vertices"],
+            "faces_vertices": faces,
+            "edges_assignment": model["edges_assignment"],
+            "file_frames": [
+                {
+                    "frame_classes": ["foldedForm"],
+                    "frame_inherit": True,
+                    "frame_parent": 0,
+                    "vertices_coords": v.tolist(),
+                }
+                for v in frames
+            ],
+        },
+    )
+    proof = {
+        "cp_sha256": digest,
+        "base_cp_sha256": base["cp_sha256"],
+        "pose_sha256": steps["pose_sha256"],
+        "fan_passes": checks,
+        "samples_per_pass": samples,
+        "packet_turns": turns,
+        "frames_per_packet": 4,
+        "base_parent_faces": parents,
+        "finish": steps["operations"],
+        "flat_frame": before,
+        "origin": origin.tolist(),
+        "frames": len(frames),
+        "max_distance_error": error,
+        "screened_crossings": 0,
+        "layer_order_differences": 0,
+        "motion": "continuous_model",
+        "scope": "Linked fan motion and exposed packets, followed by local hinges. Numerical separation excludes transverse interior crossings; boundary and coplanar contact allowed. No grip, bent sheet or finite thickness proof.",
+        "physical": "unknown",
+        "aesthetic": "unknown",
+    }
+    save(folder / "order.json", proof)
+    result["motion"] = proof["motion"]
+    save(folder / "report.json", result)
+    return proof
+
+
+def recover(path):
+    """Detect paired diagonal rays emanating from the paper perimeter.
+
+    Return a material layout only. The caller must verify every crease
+    and assignment after compilation, including unrecognized extras.
+    """
+    from creative_exact import audit_exact, parse_exact
+
+    cp = parse_exact(path)
+    require(
+        audit_exact(cp)["interior_vertex_status"] == "pass", "invalid local geometry"
+    )
+    edges = defaultdict(list)
+    for m, x, y, u, v in cp:
+        if m != 1:
+            edges[x, y].append((u, v))
+            edges[u, v].append((x, y))
+    data = []
+    margins = defaultdict(int)
+    slots = [set(), set()]
+    sides = [("top", "bottom"), ("left", "right")]
+    for p, roots in sorted(edges.items()):
+        if len(roots) != 2:
+            continue
+        for i in (0, 1):
+            n = 1 - i
+            if abs(p[n]) != 200:
+                continue
+            left, right = sorted(roots, key=lambda x: x[i])
+            if (
+                left[n] != right[n]
+                or left[i] + right[i] != 2 * p[i]
+                or left[i] >= right[i]
+            ):
+                continue
+            side = sides[i][int(p[n] > 0)]
+            depth = abs(p[n] - left[n])
+            require(depth > 0 and margins[side] in (0, depth), "inconsistent fan depth")
+            margins[side] = depth
+            low = left[i]
+            w = right[i] - low
+            data.append((i, side, low, w, depth))
+            slots[i].add((low, w))
+    require(data, "no paired fan rays")
+    parts = []
+    for j, (i, side, low, w, d) in enumerate(data):
+        shift = sum(2 * r for l, r in slots[i] if l < low)
+        center = low + 200 - margins[sides[1 - i][0]] - shift - w / 2
+        parts.append(
+            {
+                "id": f"{side}-{j + 1}",
+                "side": side,
+                "at": float(center),
+                "width": float(w),
+                "length": float(d),
+            }
+        )
+    return {"parts": parts}
+
+
+def reconstruct(path, out, source, *, allow_reassignment=False):
+    """Search both collapse directions, preserving the input unless explicitly revising."""
+    from create_origami import FAILURES, finish
+    from creative_exact import parse_exact
+    from dotfold import verify_flat
+    from field_design import signature
+    from workshop_form import classify
+
+    source = verify_flat(Path(source))
+    path, out = Path(path), Path(out)
+    out.mkdir(parents=True)
+    result = {
+        "cp_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        "attempts": [],
+        "status": "unresolved",
+        "physical": "unknown",
+    }
+    try:
+        spec = recover(path)
+        original = signature(parse_exact(path))
+        save(out / "inferred.json", spec)
+        for first in [0, 1]:
+            target = out / f"first-{first}"
+            target.mkdir()
+            row = {"first": first}
+            result["attempts"].append(row)
+            try:
+                report = configure(spec, target, source, first=first)
+                proposal = signature(parse_exact(target / "candidate.cp"))
+                same = original == proposal
+                row["same_assignments"] = same
+                require(
+                    sorted(v[1:] for v in original) == sorted(v[1:] for v in proposal),
+                    "extra or missing crease",
+                )
+                require(same or allow_reassignment, "would change assignments")
+                b = {
+                    "profile": {p["id"]: [[0, 19], [0.6, -41]] for p in spec["parts"]},
+                    "arch": ["x", -12],
+                }
+                finish(target, b, report)
+                require((target / "pose.steps.json").is_file(), "no finishing pose")
+                r = replay(target, target, first)
+                result.update(
+                    status="same_cp" if same else "reassigned",
+                    path=target.name,
+                    generated_pose=True,
+                    frames=r["frames"],
+                )
+                break
+            except FAILURES as exc:
+                row["reason"] = classify(exc, target)[1]
+    except FAILURES as exc:
+        result["reason"] = classify(exc, out)[1]
+    save(out / "reconstruction.json", result)
+    return result
+
+
+if __name__ == "__main__":
+    import argparse
+
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("cp", type=Path)
+    p.add_argument("out", type=Path)
+    p.add_argument("--flat-folder-dir", required=True, type=Path)
+    p.add_argument("--allow-reassignment", action="store_true")
+    a = p.parse_args()
+    print(
+        reconstruct(
+            a.cp, a.out, a.flat_folder_dir, allow_reassignment=a.allow_reassignment
+        )
+    )

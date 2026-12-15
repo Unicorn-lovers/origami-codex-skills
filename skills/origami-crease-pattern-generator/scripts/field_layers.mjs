@@ -32,6 +32,23 @@ const graph = JSON.parse(fs.readFileSync(input, "utf8"));
 graph.edges_assignment = graph.edges_assignment.map(m => m === "M" ? "V" : m === "V" ? "M" : m);
 const f = request("doc_type_side_2_fold", JSON.stringify(graph), "fold", true);
 const cell = request("get_cell");
+// Optional extra constraints supplied by a motion. Never relax a crease
+// assignment. The same propagation, consistency and layer checks still run.
+if (graph.motion_orders) {
+  const { SOLVER } = await import(pathToFileURL(path.join(root, "src", "solver.js")));
+  const { M } = await import(pathToFileURL(path.join(root, "src", "math.js")));
+  const init = SOLVER.EF_EA_Ff_BF_BI_2_BA0;
+  SOLVER.EF_EA_Ff_BF_BI_2_BA0 = (ef, ea, flips, pairs, index) => {
+    const orders = init(ef, ea, flips, pairs, index);
+    for (const [higher, lower] of graph.motion_orders) {
+      const i = index.get(M.encode_order_pair([higher, lower]));
+      const side = higher < lower ? 1 : 2;
+      if (i == null || (orders[i] && orders[i] !== side)) throw Error("Incompatible motion order");
+      orders[i] = side;
+    }
+    return orders;
+  };
+}
 request("build_variables");
 request("build_constraints");
 const pre = request("presolve");
