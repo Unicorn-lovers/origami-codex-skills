@@ -2,11 +2,15 @@
 
 [origami-crease-pattern-generator](skills/origami-crease-pattern-generator/SKILL.md) は、題材を選ぶところから、折り途中の診断、紙面配分、展開図の編集、折り上がりの検証までを扱う Codex Skill です。紙の状態だけを相談することもできます。
 
-## v13　展開図を読み、人の判断と新しい設計を比べる
+## v13.1　紙の表裏と部位の配置を調べる
+
+[表裏の色替えと折り順](skills/origami-crease-pattern-generator/references/paper-colors.md) では、舟、雪山、ペンギン、色鉛筆を一枚の両面紙で作る手順を追えます。一手だけ折る向きを変えたときの配色や、紙を裏返したときに見える色を比較できます。
 
 [部位の順序と寸法から自動で設計する](skills/origami-crease-pattern-generator/references/comparison.md) と、二つの配置方法を同数の案で比較できます。クワガタムシ、ウミガメ、クモ、イモリの入力例を収録しました。前後の取り違えや根幅の違いを調べ、展開図だけから見つけた先端を照合します。
 
 [一手の記録](skills/origami-crease-pattern-generator/assets/precedents/observe.html) では、紙に触れる前の予測と、抵抗や変形を受けて方針を変えた場面を記録できます。[制作記の比較](skills/origami-crease-pattern-generator/references/precedent.md) では同じ作者や題材群を除外し、判断に使う手掛かりを変えて再計算できます。
+
+## v13　展開図を読み、人の判断と新しい設計を比べる
 
 [八案の比較画面](skills/origami-crease-pattern-generator/assets/field/study.html) を保存してブラウザで開くと、クワガタムシの大顎やウミガメの鰭が一枚のどの部分から来たかを追えます。折り姿・積層数・前案との差を切り替え、各案の CP を保存できます。
 

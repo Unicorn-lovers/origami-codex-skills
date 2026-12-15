@@ -1,0 +1,688 @@
+<!doctype html>
+<html lang="ja">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>一枚の紙の色替え</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      color: #18383a;
+      background: #f6f6f2;
+      font:
+        14px/1.65 system-ui,
+        sans-serif;
+      margin: auto;
+      max-width: 1390px;
+      padding: 24px 4vw 44px;
+      font-variant-numeric: tabular-nums;
+    }
+    h1,
+    h2,
+    p,
+    figure {
+      margin: 0;
+    }
+    h1 {
+      font-size: clamp(22px, 2.6vw, 31px);
+      letter-spacing: 0.05em;
+      line-height: 1.3;
+    }
+    h2 {
+      font-size: 17px;
+    }
+    header,
+    nav,
+    .row,
+    .opts {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex-wrap: wrap;
+    }
+    header,
+    .row {
+      justify-content: space-between;
+    }
+    header {
+      margin: 3px 0 20px;
+    }
+    small,
+    .hint {
+      font-size: 12px;
+      color: #526665;
+    }
+    p {
+      margin: 6px 0;
+    }
+    button,
+    input,
+    select {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+    }
+    button,
+    select {
+      border: 1px solid #bacbc8;
+      background: white;
+      border-radius: 7px;
+      padding: 7px 12px;
+      font-size: 13px;
+      max-width: 100%;
+    }
+    button:hover {
+      border-color: #117976;
+    }
+    button[disabled] {
+      cursor: default;
+      opacity: 0.45;
+    }
+    button[aria-pressed="true"],
+    .main {
+      color: white;
+      background: #153f40;
+      border-color: #153f40;
+    }
+    button:focus-visible,
+    select:focus-visible {
+      outline: 3px solid #dc7325;
+    }
+    nav {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      margin-bottom: 16px;
+    }
+    nav button {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 9px 15px;
+      font-size: 15px;
+      font-weight: 600;
+      text-align: left;
+    }
+    nav svg {
+      width: 62px;
+      height: 56px;
+      flex: none;
+    }
+    nav button[aria-pressed="true"] {
+      background: #e6f2ee;
+      color: #104944;
+      box-shadow: 0 0 0 1px #176e68;
+      border-color: #176e68;
+    }
+    nav small {
+      display: block;
+      font-weight: 400;
+    }
+    #art,
+    .orig {
+      display: block;
+      width: 100%;
+      max-height: 370px;
+      touch-action: manipulation;
+    }
+    #art polygon {
+      cursor: crosshair;
+    }
+    .artbox {
+      display: flex;
+      align-items: center;
+      min-height: 300px;
+      margin: 8px 0;
+      background: #edf1ef;
+      border-radius: 8px;
+    }
+    .panel {
+      background: white;
+      border: 1px solid #cfdad6;
+      border-radius: 12px;
+      padding: 18px;
+      min-width: 0;
+    }
+    main {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 15px;
+    }
+    .inputs label {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    input[type="color"] {
+      padding: 1px;
+      border: 1px solid #a7b7b5;
+      border-radius: 4px;
+      background: white;
+      width: 37px;
+      height: 29px;
+    }
+    #sum {
+      display: flex;
+      height: 12px;
+      border-radius: 4px;
+      border: 1px solid #b5c1bd;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+    strong {
+      color: #08645d;
+    }
+    #track {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      margin-top: 12px;
+      border-top: 1px solid #dce5e1;
+      padding-top: 12px;
+    }
+    #paper {
+      width: 108px;
+      flex: none;
+    }
+    #steps {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin: 14px 0 8px;
+    }
+    #steps button {
+      min-width: 34px;
+      padding: 5px 8px;
+    }
+    #diagram {
+      display: block;
+      width: 100%;
+      height: 254px;
+      margin: 12px auto 8px;
+    }
+    #change {
+      border-top: 1px solid #cfdbd6;
+      margin-top: 16px;
+      padding: 13px 0 0;
+    }
+    #caption {
+      font-size: 15px;
+      min-height: 48px;
+    }
+    #alt {
+      background: #f5f8f6;
+      padding: 10px;
+      border-radius: 8px;
+      margin-top: 10px;
+    }
+    #alt svg {
+      display: block;
+      height: 180px;
+      width: 100%;
+    }
+    #extra {
+      margin: 14px 0;
+    }
+    #cp {
+      display: block;
+      max-width: 440px;
+      margin: auto;
+    }
+    #flags {
+      font-weight: 600;
+    }
+    #info {
+      margin: 10px 0 0;
+    }
+    details > summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .stat {
+      font-size: 13px;
+    }
+    #pc {
+      font-weight: 600;
+    }
+    @media (max-width: 940px) {
+      main {
+        grid-template-columns: 1fr 1fr;
+      }
+      .panel {
+        padding: 13px;
+      }
+      nav button {
+        padding: 8px;
+        gap: 5px;
+        font-size: 13px;
+      }
+      nav svg {
+        width: 43px;
+        height: 44px;
+      }
+      #diagram {
+        height: 215px;
+      }
+      body {
+        padding: 18px 2.2vw;
+      }
+    }
+    @media (max-width: 710px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+      nav {
+        grid-template-columns: 1fr 1fr;
+        gap: 7px;
+        margin-bottom: 11px;
+      }
+      nav button {
+        padding: 5px 8px;
+        gap: 8px;
+      }
+      #art {
+        height: 255px;
+      }
+      .artbox {
+        min-height: 220px;
+      }
+      body {
+        padding: 13px;
+      }
+      #paper {
+        width: 76px;
+      }
+      button,
+      select {
+        font-size: 12px;
+        padding: 6px 8px;
+      }
+      header {
+        margin-bottom: 13px;
+      }
+      .opts,
+      .row {
+        gap: 6px;
+      }
+      #diagram {
+        height: 230px;
+      }
+      #caption {
+        font-size: 14px;
+      }
+      .hint {
+        font-size: 11px;
+      }
+      #track {
+        gap: 9px;
+      }
+      #artbar {
+        align-items: flex-start;
+      }
+      #steps {
+        margin-top: 8px;
+      }
+    }
+  </style>
+  <header>
+    <div>
+      <h1>一枚の紙の色替え</h1>
+      <p class="hint">表を上にして始めます。折り線の片側にある紙を全層まとめて折ります。</p>
+    </div>
+    <div class="opts inputs">
+      <label>表 <input type="color" id="front" /></label
+      ><label>裏 <input type="color" id="back" /></label><button id="swap">色を入れ替える</button
+      ><button id="reset">元の配色</button>
+    </div>
+  </header>
+  <nav id="works"></nav>
+  <main>
+    <section class="panel">
+      <div class="row" id="artbar">
+        <h2 id="name"></h2>
+        <div class="opts">
+          <button id="face">正面</button><button id="reverse">背面</button
+          ><button id="recipe">折り順 ↓</button><button id="save" class="main">展開図 ↓</button>
+        </div>
+      </div>
+      <div class="artbox"><svg id="art" role="img" aria-label="見えている紙面"></svg></div>
+      <div class="row stat"><span id="pc"></span><span id="layers"></span></div>
+      <div id="sum"></div>
+      <div id="track">
+        <svg id="paper" viewBox="-0.03 -0.03 1.06 1.06" aria-label="原紙上の位置"></svg>
+        <div>
+          <strong id="where"></strong>
+          <p class="hint">折り姿の面を選ぶと、元の正方形のどこが表に出ているかを表示します。</p>
+        </div>
+      </div>
+    </section>
+    <section class="panel">
+      <div id="guide">
+        <div class="row">
+          <h2>折り順</h2>
+          <div class="opts">
+            <button id="before">一手戻る</button><button id="next">次の一手</button>
+          </div>
+        </div>
+        <div id="steps"></div>
+        <div class="row"><strong id="flags"></strong><small>折る前の正面</small></div>
+        <svg id="diagram" role="img" aria-label="折る前の紙と折り線"></svg>
+        <p id="caption"></p>
+        <p class="hint" id="premise">破線は折り線。丸い点のある側を矢印の向きに動かします。</p>
+        <div id="change">
+          <label>完成時の違い　<select id="invert"></select></label>
+          <div id="alt" hidden>
+            <svg id="comparison"></svg>
+            <div class="row"><small id="altText"></small><button id="altCP">別案の展開図 ↓</button></div>
+          </div>
+        </div>
+      </div>
+      <div id="stateInfo" hidden>
+        <h2>一番外側の紙面</h2>
+        <p>
+          保存した平坦状態の層順から、各領域で一番手前と一番奥にある面を調べます。背面は左右を反転して表示します。
+        </p>
+        <p class="hint">この状態の折り順は記録されていません。</p>
+      </div>
+    </section>
+  </main>
+  <details id="extra" class="panel">
+    <summary>完成形の展開図</summary>
+    <svg id="cp" viewBox="-207 -207 414 414"></svg>
+    <center>
+      <span style="color: #ad3b30">山折り</span>　<span style="color: #20588f">谷折り</span>
+    </center>
+  </details>
+  <p class="hint" id="info">
+    展開図には層の上下が残らないため、同じ配色を再現するときは折り順も保存してください。面積は今の向きから見える投影面積に対する割合です。紙の厚み、折る途中の接触、折った後の戻りは含みません。
+  </p>
+  <script>
+    const models = /*INPUT*/null;
+    const $ = (id) => document.getElementById(id),
+      ns = "http://www.w3.org/2000/svg";
+    let m,
+      modelIndex,
+      frame,
+      back = false,
+      colors,
+      chosen = -1;
+    const press = (el, yes) => el.setAttribute("aria-pressed", yes);
+    const points = (p) => p.map((v) => v.join(",")).join(" ");
+    const side = () => (back ? "back" : "front");
+    function save(text, file) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+      a.download = file;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }
+    function picture(el, data, pal, reverse = false, margin = 0.08) {
+      const poly = data.cells.map((c) => c.polygon.map(([x, y]) => [reverse ? 1 - x : x, y]));
+      const all = poly.flat(),
+        xs = all.map((p) => p[0]),
+        ys = all.map((p) => p[1]);
+      const x = Math.min(...xs),
+        y = Math.min(...ys),
+        w = Math.max(...xs) - x,
+        h = Math.max(...ys) - y,
+        pad = margin * Math.max(w, h);
+      el.setAttribute("viewBox", [x - pad, y - pad, w + 2 * pad, h + 2 * pad].join(" "));
+      el.innerHTML = poly
+        .map((p, i) => {
+          const color = pal[data.cells[i][reverse ? "back" : "front"]];
+          return (
+            '<polygon fill="' +
+            color +
+            '" points="' +
+            points(p) +
+            '" data-cell="' +
+            i +
+            '" stroke="' +
+            color +
+            '" stroke-width=".75" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>'
+          );
+        })
+        .join("");
+    }
+    function trace(i) {
+      const cells = m.frames[frame].cells,
+        view = side();
+      const c = cells[i];
+      $("paper").innerHTML =
+        '<rect width="1" height="1" stroke="#36575b" stroke-width=".012" fill="#eef2ef"/>' +
+        (c
+          ? '<polygon points="' +
+            points(c[view + "_source"]) +
+            '" fill="' +
+            colors[c[view]] +
+            '" stroke="#c95b1b" stroke-width=".015"/>'
+          : "");
+      $("where").textContent = c
+        ? "原紙の" + (c[view] ? "裏" : "表") + "　この位置は " + c.layers + " 層"
+        : "原紙上の位置";
+    }
+    function ratio(data) {
+      const z = data.cells.reduce((s, c) => s + c.area, 0);
+      return data.cells.reduce((s, c) => s + (c[side()] === 0 ? c.area : 0), 0) / z;
+    }
+    const percent = (z) => "表 " + (100 * z).toFixed(1) + "%　裏 " + (100 * (1 - z)).toFixed(1) + "%";
+    function variant() {
+      const k = +$("invert").value,
+        opt = m.alternatives[k];
+      $("alt").hidden = !opt;
+      if (!opt) return;
+      picture($("comparison"), opt.frame, colors, back);
+      $("altText").textContent = percent(ratio(opt.frame)) + "　" + (back ? "背面" : "正面");
+      $("altCP").onclick = () => save(opt.cp, "variant-" + (k + 1) + ".cp");
+    }
+    function guide() {
+      const step = m.steps[frame - 1];
+      $("steps").innerHTML = m.frames
+        .map(
+          (f, i) =>
+            '<button data-frame="' +
+            i +
+            '" aria-pressed="' +
+            (frame === i) +
+            '">' +
+            (i === 0 ? "原紙" : i === m.steps.length ? i + " 完成" : i) +
+            "</button>",
+        )
+        .join("");
+      $("before").disabled = !frame;
+      $("next").disabled = frame === m.steps.length;
+      $("diagram").style.display = step ? "block" : "none";
+      $("premise").hidden = !step;
+      $("flags").textContent = step
+        ? frame + " 手目　" + (step.under ? "奥へ回す" : "手前に重ねる")
+        : "原紙の表を上に";
+      $("caption").textContent = step
+        ? m.notes[frame - 1] ||
+          "線 " + step.a.join(", ") + " → " + step.b.join(", ") + " で点のある側を折る。"
+        : "左上を起点に右と下へ一辺を 1 として測ります。";
+      if (!step) return;
+      const svg = $("diagram");
+      picture(svg, m.frames[frame - 1], colors, false, 0.12);
+      const [x, y] = step.a,
+        [u, v] = step.b,
+        [px, py] = step.p;
+      const k = ((px - x) * (u - x) + (py - y) * (v - y)) / ((u - x) ** 2 + (v - y) ** 2);
+      const tx = 2 * (x + k * (u - x)) - px,
+        ty = 2 * (y + k * (v - y)) - py;
+      const color = "#601546";
+      svg.innerHTML +=
+        '<defs><marker id="tip" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3 0 6Z" fill="' +
+        color +
+        '"/></marker></defs><path d="M' +
+        x +
+        " " +
+        y +
+        "L" +
+        u +
+        " " +
+        v +
+        '" stroke="white" stroke-width=".009"/><path d="M' +
+        x +
+        " " +
+        y +
+        "L" +
+        u +
+        " " +
+        v +
+        '" stroke="#18383a" stroke-dasharray=".025 .016" stroke-width=".006"/><circle cx="' +
+        px +
+        '" cy="' +
+        py +
+        '" r=".014" fill="' +
+        color +
+        '" stroke="white" stroke-width=".004"/><path d="M' +
+        px +
+        " " +
+        py +
+        "L" +
+        tx +
+        " " +
+        ty +
+        '" stroke="' +
+        color +
+        '" stroke-width=".008" fill="none" style="filter:drop-shadow(0 0 1px white)" marker-end="url(#tip)"/>';
+    }
+    function show() {
+      const data = m.frames[frame],
+        q = ratio(data);
+      $("name").textContent = m.title + (m.cp && frame < m.steps.length ? "　" + frame + " 手目" : "");
+      $("front").value = colors[0];
+      $("back").value = colors[1];
+      press($("face"), !back);
+      press($("reverse"), back);
+      picture($("art"), data, colors, back, 0.095);
+      trace(chosen);
+      $("pc").textContent = percent(q);
+      $("layers").textContent = "最大 " + data.max_layers + " 層";
+      $("sum").innerHTML =
+        '<div style="width:' +
+        100 * q +
+        "%;background:" +
+        colors[0] +
+        '"></div><div style="flex:1;background:' +
+        colors[1] +
+        '"></div>';
+      $("recipe").hidden = $("save").hidden = $("extra").hidden = $("guide").hidden = !m.cp;
+      $("stateInfo").hidden = !!m.cp;
+      if (m.cp) {
+        guide();
+        variant();
+      }
+    }
+    function select(i) {
+      m = models[i];
+      modelIndex = i;
+      frame = m.steps.length;
+      back = false;
+      colors = m.palette.slice();
+      chosen = -1;
+      Array.from($("works").children).forEach((el, j) => press(el, j === i));
+      $("invert").innerHTML =
+        '<option value="-1">一手だけ折る向きを変える</option>' +
+        m.alternatives
+          .map((x, j) =>
+            x
+              ? '<option value="' +
+                j +
+                '">' +
+                (j + 1) +
+                " 手目を" +
+                (m.steps[j].under ? "手前" : "奥") +
+                "へ</option>"
+              : "",
+          )
+          .join("");
+      if (m.cp)
+        $("cp").innerHTML = m.cp
+          .trim()
+          .split(/\r?\n/)
+          .map((row) => {
+            const [kind, x, y, u, v] = row.split(/\s+/).map(Number);
+            return (
+              '<path d="M' +
+              x +
+              " " +
+              y +
+              "L" +
+              u +
+              " " +
+              v +
+              '" stroke="' +
+              ["", "#1d373e", "#b34230", "#235588"][kind] +
+              '" stroke-width="1.65"/>'
+            );
+          })
+          .join("");
+      show();
+    }
+    function jump(i) {
+      frame = i;
+      chosen = -1;
+      back = false;
+      show();
+    }
+    if (models) {
+      models.forEach((item, i) => {
+        const btn = document.createElement("button"),
+          svg = document.createElementNS(ns, "svg"),
+          label = document.createElement("span"),
+          hint = document.createElement("small");
+        picture(svg, item.frames.at(-1), item.palette);
+        label.textContent = item.title;
+        hint.textContent = item.steps.length ? item.steps.length + " 手" : "層の照合";
+        label.append(hint);
+        btn.append(svg, label);
+        btn.onclick = () => select(i);
+        $("works").append(btn);
+      });
+      $("art").onclick = (e) => {
+        const i = e.target.dataset.cell;
+        if (i !== undefined) {
+          chosen = +i;
+          trace(chosen);
+        }
+      };
+      $("face").onclick = () => {
+        back = false;
+        show();
+      };
+      $("reverse").onclick = () => {
+        back = true;
+        show();
+      };
+      $("steps").onclick = (e) => {
+        if (e.target.dataset.frame !== undefined) jump(+e.target.dataset.frame);
+      };
+      $("before").onclick = () => jump(frame - 1);
+      $("next").onclick = () => jump(frame + 1);
+      $("front").oninput = (e) => {
+        colors[0] = e.target.value;
+        show();
+      };
+      $("back").oninput = (e) => {
+        colors[1] = e.target.value;
+        show();
+      };
+      $("swap").onclick = () => {
+        colors.reverse();
+        show();
+      };
+      $("reset").onclick = () => {
+        colors = m.palette.slice();
+        show();
+      };
+      $("recipe").onclick = () =>
+        save(JSON.stringify({title:m.title,palette:colors,steps:m.steps,instructions:m.notes}, null, 2),
+        "folds-" + (modelIndex+1) + ".json");
+      $("save").onclick = () => save(m.cp, "model-" + (modelIndex + 1) + ".cp");
+      $("invert").onchange = variant;
+      select(0);
+    }
+  </script>
+</html>
