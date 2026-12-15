@@ -113,7 +113,11 @@ def _joints(parts, profile):
 def _arch(anchors, parts, arch):
     if arch is None:
         return []
-    axis, angle = arch
+    axis, angle, *extra = arch
+    n = extra[0] if extra else 1
+    require(
+        len(extra) <= 1 and type(n) is int and 1 <= n <= 6, "expected 1–6 ribs per side"
+    )
     require(
         axis in ("x", "y") and type(angle) in (float, int) and 0 < abs(angle) < 90,
         "invalid arch",
@@ -138,19 +142,27 @@ def _arch(anchors, parts, arch):
     margin = (b - a) * 0.015
     result = []
     for sign, edge in ((-1, a), (1, b)):
-        targets = []
-        for lo, hi in gaps:
-            if sign < 0:
-                hi = min(hi, a + 0.44 * (b - a))
-            else:
-                lo = max(lo, b - 0.44 * (b - a))
-            if hi - lo > 2 * margin:
-                t = edge - sign * 0.24 * (b - a)
+        # Choose clear stations on each side, always hinging the outer strip
+        # first. An inner turn then carries all its descendants rigidly.
+        selected = []
+        for j in range(n):
+            t = edge - sign * (0.24 if n == 1 else 0.08 + 0.31 * j / (n - 1)) * (b - a)
+            targets = []
+            for lo, hi in gaps:
+                if sign < 0:
+                    hi = min(hi, a + 0.44 * (b - a))
+                else:
+                    lo = max(lo, b - 0.44 * (b - a))
+                if hi - lo <= 2 * margin:
+                    continue
                 h = max(lo + margin, min(hi - margin, t))
-                targets.append((abs(t - h), h))
-        require(targets, "arch would cross a root")
-        d = min(targets)[1]
-        result.append((i, sign, d, _line(i, d, -2 * SIZE, 2 * SIZE)))
+                if all(abs(d - h) > 2 * margin for d in selected):
+                    targets.append((abs(t - h), h))
+            if targets:
+                selected.append(min(targets)[1])
+        require(selected, "arch would cross a root")
+        for d in sorted(selected, reverse=sign > 0):
+            result.append((i, sign, d, _line(i, d, -2 * SIZE, 2 * SIZE)))
     return result
 
 
@@ -174,13 +186,12 @@ def _support(p, target, spine, arch):
     for q in ends:
         q[i] = axis + sign * run
     floor = min(_pose(q, [], spine, arch)[2] for q in ends)
-    scale = next(
-        (
-            math.cos(math.radians(arch[1]))
+    scale = math.cos(
+        sum(
+            math.radians(s * arch[1] / sum(row[1] == s for row in spine))
             for k, s, d, _ in spine
             if s * (ends[0][k] - d) > 0
-        ),
-        1,
+        )
     )
     z = (target["ground"] - floor) / scale
     a = joint * p["length"]
@@ -215,7 +226,7 @@ def _pose(q, joints, spine, arch):
             slope = a
     for i, sign, d, _ in spine:
         if sign * (q[i] - d) > 0:
-            a = math.radians(sign * arch[1])
+            a = math.radians(sign * arch[1] / sum(row[1] == sign for row in spine))
             r, z = v[i] - d, v[2]
             v[i] = d + r * math.cos(a) - z * math.sin(a)
             v[2] = r * math.sin(a) + z * math.cos(a)
@@ -386,6 +397,15 @@ def articulate(folder, profile, out, *, arch=None):
         "profile": profile,
         "arch": arch,
         "body_hinges": [s[2] for s in spine],
+        "body_turns": [
+            {
+                "axis": "xy"[i],
+                "coordinate": d,
+                "side": side,
+                "degrees": side * arch[1] / sum(row[1] == side for row in spine),
+            }
+            for i, side, d, _ in spine
+        ],
         "end_edges": end_edges,
         "z_range": [min(z), max(z)],
         "panels": len(model["faces_vertices"]),
@@ -406,9 +426,13 @@ def main():
     parser.add_argument("profile", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--arch", nargs=2, metavar=("AXIS", "DEGREES"))
+    parser.add_argument("--ribs", type=int, default=1)
     args = parser.parse_args()
     try:
         arch = (args.arch[0], float(args.arch[1])) if args.arch else None
+        if args.ribs != 1:
+            require(arch, "--ribs needs --arch")
+            arch += (args.ribs,)
         print(
             json.dumps(
                 articulate(args.design, load(args.profile), args.out, arch=arch),

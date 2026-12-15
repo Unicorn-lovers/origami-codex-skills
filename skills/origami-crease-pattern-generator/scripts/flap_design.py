@@ -57,14 +57,15 @@ def deviation(x, wanted):
     return min(1.5, r) + min(0.90, max(0, r - 0.22) * 20)
 
 
-def depths(parts, side):
+def depths(parts, side, pleated=False):
     rows = [p for p in parts if p[1] == side]
     if not rows:
         return [0]
 
     def cost(d):
         return sum(
-            deviation(max(0.625 * d, min(d, l)), l) + deviation(max(d * 1.16, w), w)
+            deviation(max(0.625 * d, min(d, l)), l)
+            + deviation(max(d * (0.53 if pleated else 1.16), w), w)
             for _, _, _, w, l in rows
         )
 
@@ -73,6 +74,60 @@ def depths(parts, side):
     for p in rows:
         for v in (p[3] * 0.85, p[3], p[3] * 1.06, p[4] * 0.76, p[4] * 0.8):
             candidates.add(max(4, min(120, round(v * 4) / 4)))
+    if pleated:
+        # Keep efficient rational slopes, including depths that only serve
+        # one group. The shortest part should not set the whole edge depth.
+        candidates |= {
+            d
+            for d in (
+                8,
+                10,
+                12,
+                15,
+                16,
+                18,
+                20,
+                24,
+                25,
+                30,
+                32,
+                36,
+                40,
+                45,
+                48,
+                50,
+                60,
+                64,
+                72,
+            )
+            if d <= 1.1 * limit
+        }
+        return sorted(
+            {max(4, min(120, math.ceil(p[4] * 0.76))) for p in rows}
+            | set(nsmallest(10, sorted(candidates), key=cost))
+            | {
+                d
+                for d in (
+                    10,
+                    15,
+                    18,
+                    20,
+                    24,
+                    25,
+                    30,
+                    32,
+                    36,
+                    40,
+                    45,
+                    48,
+                    50,
+                    60,
+                    64,
+                    72,
+                )
+                if d <= limit and d >= 0.56 * min(p[4] for p in rows)
+            }
+        )
     return sorted(
         set(nsmallest(15, sorted(candidates), key=cost))
         | {
@@ -90,11 +145,13 @@ def reach(d, l):
     )
 
 
-def options(parts, axis):
+def options(parts, axis, pleated=False):
     """Generate materially different tradeoffs along one direction of the sheet."""
+    from pleated_limb import match
+
     orders = groupings(parts, axis)
     pool = {}
-    for d1, d2 in product(*(depths(parts, s) for s in axis)):
+    for d1, d2 in product(*(depths(parts, s, pleated) for s in axis)):
         dep = dict(zip(axis, (d1, d2)))
         for groups in orders:
             variants = [(0, 0, ())]
@@ -121,12 +178,26 @@ def options(parts, axis):
                         )
                     )
 
-                def loss(w, group=group, members=members):
-                    total = 0
+                def loss(w, group=group, members=members, depths_=tuple(ds), dep=dep):
+                    if pleated:
+                        _, turns = match(w, depths_, tuple(p[3] for p in group))
+                    else:
+                        turns = ()
+                    effective = 2 * turns[0] if turns else w
+                    total = 0.22 * len(turns)
                     for p, m in zip(group, members):
                         dl = m[-1]
-                        dw = deviation(w, p[3])
-                        total += max(dl, dw) + 0.27 * min(dl, dw)
+                        dw = deviation(effective, p[3])
+                        if pleated:
+                            err = max(abs(m[3] / p[4] - 1), abs(effective / p[3] - 1))
+                            total += (
+                                2.8 * (err > 0.25)
+                                + min(1, err)
+                                + 0.15 * (dl + dw)
+                                + 0.04 * (m[3] != dep[p[1]])
+                            )
+                        else:
+                            total += max(dl, dw) + 0.27 * min(dl, dw)
                     return total
 
                 probes = {span[0]}
@@ -134,6 +205,10 @@ def options(parts, axis):
                     for frac in (0.77, 0.79, 1, 1.21):
                         i = bisect_left(span, target * frac)
                         probes.update(span[max(0, i - 1) : i + 1])
+                if pleated:
+                    for ratio in (1.5625, 1.6, 5 / 3, 2):
+                        i = bisect_left(span, ratio * max(ds) - 1e-7)
+                        probes.update(span[i : i + 1])
                 choices = [(loss(w), w) for w in sorted(probes)]
                 small = sorted(
                     {
@@ -171,6 +246,13 @@ def options(parts, axis):
             42, pool.values(), key=lambda t: t[0] + t[1] * pw + t[2] * pd
         ):
             selected[item] = None
+    if pleated:
+        # Preserve the best alternative at several material budgets, even
+        # when dominated by near-duplicates in the unconstrained beam.
+        for cap in range(60, 321, 16):
+            fit = (t for t in pool.values() if t[1] <= cap)
+            for t in nsmallest(3, fit, key=lambda t: t[0] + t[2] * 0.008):
+                selected[t] = None
     return list(selected)
 
 
@@ -229,10 +311,10 @@ def place(slots, span):
     return tuple(result), loss
 
 
-def generate(subject):
+def generate(subject, *, pleated=False):
     check(subject)
     _, _, w, h, rows = subject
-    plans = [options(rows, axis) for axis in ("TB", "LR")]
+    plans = [options(rows, axis, pleated) for axis in ("TB", "LR")]
     count = Counter()
     pending = []
     for x, y in product(*plans):
@@ -257,7 +339,9 @@ def generate(subject):
                 + v[1]
                 + len(rows)
                 * sum(
-                    0.9 * d + 2.1 * max(0, d - 0.14)
+                    (2.1 * d + 3.0 * max(0, d - 0.24))
+                    if pleated
+                    else 0.9 * d + 2.1 * max(0, d - 0.14)
                     for d in (abs(a / w - 1), abs(b / h - 1))
                 )
             )
@@ -277,8 +361,15 @@ def generate(subject):
         except ValueError as exc:
             count[str(exc)] += 1
             continue
-        results.append({"spec": spec, "prior": cost, "key": digest(spec)})
-        if len(results) >= 30:
+        item = {"spec": spec, "prior": cost, "key": digest(spec)}
+        if pleated:
+            from pleated_limb import choose
+
+            turns = choose(spec, subject)
+            if turns:
+                item.update(returns=turns, key=digest([spec, turns]))
+        results.append(item)
+        if len(results) >= (64 if pleated else 30):
             break
     return results, dict(count)
 
@@ -415,6 +506,21 @@ def remedy(subject, first):
 
 
 def produce(subject, item, path, source, timeout):
+    if item.get("returns"):
+        from pleated_limb import build
+
+        try:
+            report = build(item["spec"], item["returns"], path, source, timeout=timeout)
+            result = dict(
+                item,
+                status="verified",
+                **score(subject, report, load(path / "state.json")),
+            )
+        except (ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+            stage, reason = classify(exc, path)
+            result = dict(item, status="unresolved", stage=stage, reason=reason)
+        save(path / "trial.json", result)
+        return result
     if not item.get("pleat"):
         return attempt(subject, item, path, source, timeout, fine=True)
     base = path.with_name(path.name + "-base")

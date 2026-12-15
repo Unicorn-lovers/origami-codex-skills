@@ -8,7 +8,8 @@ python3 scripts/branch_fold.py spec.json output --flat-folder-dir PATH
 Coordinates use a 400-unit square. 'at' is on the finished trunk. Signed
 offsets, optional tip sweeps and both insets run left to right on the page.
 A slot can carry top and/or bottom forks of the same root width. Use one
-stem length per edge. Optional 'sides' are compose_parts left/right parts
+stem length per edge. A companion stem can have only one tip when
+another stem forks. Optional 'sides' are compose_parts left/right parts
 with 'at' measured from the finished trunk top. 'corners' clips the top
 and bottom pairs of trunk corners. Flat states do not certify transitions.
 """
@@ -77,8 +78,8 @@ def plan(spec):
             depths[side] = d
             l, r = map(value, fork["inset"])
             require(
-                l > 0 and r > 0 and len(fork["tips"]) >= 2,
-                "provide positive insets and at least two tips",
+                l > 0 and r > 0 and len(fork["tips"]) >= 1,
+                "provide positive insets and a tip",
             )
             stems[name] = {
                 "material_center": (u + v) / 2,
@@ -112,6 +113,9 @@ def plan(spec):
                         "sweep": -tip.get("sweep", 0),
                     }
                 )
+    require(
+        any(len(s["tips"]) >= 2 for s in stems.values()), "at least one stem must fork"
+    )
     dt, db = depths.values()
     height = value(spec["height"]) + dt + db if "height" in spec else None
     for part in spec.get("sides", []):
