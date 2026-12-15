@@ -185,6 +185,9 @@ def main():
         action="store_true",
         help="replay trials and build a new memory next to this design",
     )
+    group = solve.add_mutually_exclusive_group()
+    group.add_argument("--policy", type=Path)
+    group.add_argument("--all-guidance", action="store_true")
     solve.add_argument("--taste", type=Path)
     solve.add_argument("--material", type=Path)
     compare = commands.add_parser("compare")
@@ -215,15 +218,24 @@ def main():
                 a.out.mkdir(parents=True)
                 save(a.out / "comparison.json", report)
             else:
+                from practice_policy import route
+
+                require(not a.policy or a.memory, "policy needs its training memory")
+                active, selection = (
+                    (knowledge, "all")
+                    if a.all_guidance
+                    else route(knowledge, spec, load(a.policy) if a.policy else None)
+                )
                 report = design(
                     spec,
                     a.budget,
                     a.seed,
-                    knowledge,
+                    active,
                     load(a.taste) if a.taste else None,
                     load(a.material) if a.material else None,
                     a.seconds,
                 )
+                report["guidance"] = selection if a.memory else "free"
                 report["memory_digest"] = digest(records)
                 a.out.mkdir(parents=True)
                 save(a.out / "design.json", report)

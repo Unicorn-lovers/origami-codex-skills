@@ -330,7 +330,9 @@ def propose(rng, goal, parents, memory, seen):
         proposals.append((distance, op, predicted, spatial))
     if not proposals:
         return base + (sample(rng),), note("restart")
-    _, op, predicted, spatial = min(proposals, key=lambda r: r[0])
+    # Narrow the ranking window without changing random draws or the trial budget.
+    pool_size = memory.get("ranking_window", len(proposals))
+    _, op, predicted, spatial = min(proposals[:pool_size], key=lambda r: r[0])
     return plan + (op,), {
         **note("extend"),
         "predicted": predicted,

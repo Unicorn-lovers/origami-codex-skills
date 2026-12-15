@@ -56,6 +56,23 @@ python3 scripts/studio.py lookahead assets/practice/sequence.json work/future
 5. 面積、裏色、円形度の変化が目立った二手を取り出す。確認用に最大8種類の途中形を選び、未操作、各一手だけ、二手目の向きを90度変えた場合と比較する。5種類以上で試し、そのうち62.5%以上で全対照に対して狙った方向に0.01を超えて変われば次の試作候補にする。未解決も分母に含める。これは技法を絞るための基準で、発明の優先権や統計的な有意性は示さない。
 6. 目標があれば一手を足すときに最大12案を予測し、外周指定時は八方向の位置誤差と指標誤差の0.2倍の和が小さい案を折る。予測がない項目は現状維持を仮定する。四試行に一度は初期状態に戻る。別の折り方も探索し、採用は再計算した結果で決める。
 
+## 予測を使い分ける
+
+`studio.py design` は輪郭だけが目的なら紙端の予測を使う。数値指定があれば該当指標に絞り、各回の候補列の先頭3案までを予測で順位付けする。従来の全知識を使う場合は `--all-guidance`。目的に近い別の課題が複数ある場合は、以下の手順で実際の探索成績から選び直せる。
+
+```sh
+python3 scripts/practice_policy.py work/practice assets/practice/targets.json work/policy --budget 16
+python3 scripts/studio.py design my-goal.json work/next --memory work/practice --policy work/policy/policy.json
+python3 scripts/practice_policy.py work/practice assets/practice/holdout.json work/held --budget 16 --seed 913 --evaluate work/policy/policy.json
+python3 scripts/practice_diagnosis.py work/archive --out work/diagnosis
+```
+
+校正では経験なし、紙端のみ、規則のみ、規則と二手の候補を先頭3案で使う方法、全機能を比較する。同じ目的の組で完備6課題以上、平均誤差の改善が0.01超、改善数が悪化数より多い方法を残し、最良との差0.005以内なら上の順で先にある方法を使う。根拠が足りない場合は経験なし。記憶が変わったら再校正する。校正に使った課題は評価に回さない。検出できない近似や派生にも注意する。
+
+`--evaluate` には校正に使っていない輪郭を渡す。経験なし、指標と二手、選択した方法、全機能で試し、全条件の完備組だけで採点する。
+
+診断には同じ親フォルダの `practice/practice.json` と `comparison/comparison.json` が必要。以前の四条件の折り順と採点を照合し、二手だけ、規則だけ、順位付けの候補数だけを減らす条件を調べる。各条件の試行数は同じ。経験を使わない案で、操作直前の値を維持する予測に比べて実際に一手の誤差が小さくなったかを調べる。さらに同じ課題内の案同士で、予測した指標と実際の指標の順位、および実際の指標と目標誤差の順位が一致した回数を数える。同点は除く。課題内の比較は独立な標本ではない。
+
 ## 転用を調べる
 
 ```sh
