@@ -1,0 +1,26 @@
+{
+  "side": 150.0,
+  "nodes": {
+    "n0": {
+      "distance": 0.6219283875520656,
+      "azimuth": 0,
+      "elevation": -10,
+      "open_span": 93.19177248033202,
+      "projected_span": 93.19177246526228
+    },
+    "n23": {
+      "distance": 0.3600000001209914,
+      "azimuth": 0,
+      "elevation": -10,
+      "open_span": 0.0,
+      "projected_span": 21.65463111466844
+    },
+    "n25": {
+      "distance": 0.3600000001928078,
+      "azimuth": 0,
+      "elevation": -10,
+      "open_span": 49.80150020998859,
+      "projected_span": 49.801500117168985
+    }
+  }
+}
