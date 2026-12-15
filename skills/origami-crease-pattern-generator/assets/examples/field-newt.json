@@ -1,0 +1,128 @@
+{
+  "subject": "イモリ",
+  "paper": {
+    "shape": "square",
+    "sheets": 1,
+    "cuts": false,
+    "glue": false
+  },
+  "nodes": [
+    {
+      "id": "首",
+      "kind": "junction"
+    },
+    {
+      "id": "腰",
+      "kind": "junction"
+    },
+    {
+      "id": "左前脚",
+      "kind": "flap",
+      "width": 48,
+      "priority": "essential"
+    },
+    {
+      "id": "左後脚",
+      "kind": "flap",
+      "width": 48,
+      "priority": "essential"
+    },
+    {
+      "id": "右前脚",
+      "kind": "flap",
+      "width": 48,
+      "priority": "essential"
+    },
+    {
+      "id": "右後脚",
+      "kind": "flap",
+      "width": 48,
+      "priority": "essential"
+    },
+    {
+      "id": "頭",
+      "kind": "flap",
+      "width": 32,
+      "priority": "essential"
+    },
+    {
+      "id": "尾",
+      "kind": "flap",
+      "width": 56,
+      "priority": "essential"
+    }
+  ],
+  "edges": [
+    {
+      "a": "首",
+      "b": "腰",
+      "length": 82.0
+    },
+    {
+      "a": "左前脚",
+      "b": "首",
+      "length": 24
+    },
+    {
+      "a": "左後脚",
+      "b": "腰",
+      "length": 24
+    },
+    {
+      "a": "右前脚",
+      "b": "首",
+      "length": 24
+    },
+    {
+      "a": "右後脚",
+      "b": "腰",
+      "length": 24
+    },
+    {
+      "a": "頭",
+      "b": "首",
+      "length": 16
+    },
+    {
+      "a": "尾",
+      "b": "腰",
+      "length": 28
+    }
+  ],
+  "surfaces": [
+    {
+      "id": "胴",
+      "root": "腰",
+      "min_area": 12595.2
+    }
+  ],
+  "body": [
+    96,
+    164
+  ],
+  "pose": "背面からの平面図。頭が上。無地、一辺400座標単位。",
+  "signature": "二対の脚と、頭よりも長い尾。",
+  "gates": {
+    "length_relative": 0.15,
+    "body_relative": 0.12,
+    "min_valley": 4,
+    "silhouette": "指定の全先端が異なる凸角。両側の脚の間に胴まで戻る輪郭。",
+    "fidelity": "無記名での対象識別と部位の自然さは別途人間に聞く。"
+  },
+  "edge_order": {
+    "left": [
+      "左前脚",
+      "左後脚"
+    ],
+    "right": [
+      "右前脚",
+      "右後脚"
+    ],
+    "top": [
+      "頭"
+    ],
+    "bottom": [
+      "尾"
+    ]
+  }
+}

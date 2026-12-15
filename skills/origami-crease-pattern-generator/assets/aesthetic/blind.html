@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>二つの形</title>
+<style>
+:root{color:#183632;background:#f6f4ee;font:16px/1.6 system-ui,sans-serif;accent-color:#087263}
+*{box-sizing:border-box}body{width:min(820px,94vw);margin:3vh auto;border-top:4px solid #0e6056}
+h1{font:600 clamp(1.5rem,5vw,2rem)/1.4 Georgia,"YuMincho",serif;margin:.65em 0 .3em}
+p{margin:.2em 0 1em;overflow-wrap:anywhere}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:clamp(6px,2vw,1rem)}
+figure{min-width:0;margin:0;background:white;padding:.6em;border:1px solid #deddd4}
+figcaption{color:#855836;font-size:.85rem;text-align:center}svg{display:block;width:100%;height:auto}
+polygon{fill:#163934}polyline{stroke:#163934;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;fill:none}
+fieldset{border:0;padding:.4rem 0;min-width:0;margin:.6em 0}
+fieldset div{display:grid;grid-template-columns:repeat(4,1fr);gap:.4rem}
+legend{padding:0}label{cursor:pointer;text-align:center;background:white;border:1px solid #b5c9c1;padding:.45em .25em;border-radius:4px;font-size:.9rem}
+label:has(input:checked){color:#fff;background:#0d685c}input{margin:0 .45em 0 0}
+button{margin:1rem .6em 0 0;background:#095d52;color:white;border:0;border-radius:5px;padding:.8em 1.5em;font:inherit;cursor:pointer}
+button:hover{background:#173e39}aside,output{color:#516761;font-size:.85rem}
+@media(max-width:500px){fieldset div{grid-template-columns:repeat(2,1fr)}figure{padding:.25em}}
+</style>
+<h1>二つの形</h1>
+<p>@@caption@@同じ縮尺で示した左右の形を比べ、項目ごとに一つ選んでください。</p>
+<div class="row">@@figures@@</div>
+<noscript>ファイルの保存には JavaScript を有効にしてください。</noscript>
+<form id="vote" autocomplete="off">
+@@fields@@
+<aside>保存するのは用紙の番号と選択肢、形式の情報だけです。自動送信はありません。</aside>
+<button type="submit">回答を保存</button>
+<output id="status"></output>
+</form>
+<script>
+"use strict";
+document.getElementById("vote").onsubmit = event => {
+  event.preventDefault();
+  const ticket = "@@ticket@@";
+  const stamp = "@@stamp@@";
+  const answers = Object.fromEntries(new FormData(event.target));
+  const response = {format:"origami.blind.vote.1",basis:"self_report",ticket,stamp,answers};
+  const url = URL.createObjectURL(new Blob([JSON.stringify(response)],{type:"application/json"}));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "vote-" + ticket + ".json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url),3000);
+  document.getElementById("status").textContent = "ファイルをご確認ください。提出は一回だけです。";
+};
+</script>
+</html>

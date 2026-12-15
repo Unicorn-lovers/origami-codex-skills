@@ -566,19 +566,50 @@ def main():
     summary = subs.add_parser("summarize")
     summary.add_argument("pair", type=Path)
     summary.add_argument("votes", type=Path, nargs="+")
+    blind = subs.add_parser("blind", help="one-view anonymous forms in balanced blocks")
+    blind.add_argument("pairs", nargs="+", type=Path)
+    blind.add_argument("--out", required=True, type=Path)
+    blind.add_argument("--blocks", default=1, type=int)
+    blind.add_argument("--with-caption", action="store_true")
+    audit = subs.add_parser(
+        "audit", help="verify forms, assignments and available responses"
+    )
+    audit.add_argument("folder", type=Path)
+    audit.add_argument("votes", nargs="*", type=Path)
+    audit.add_argument("--sha256")
+    audit.add_argument(
+        "--strict",
+        action="store_true",
+        help="return status 1 unless every card has one valid reply and no file was rejected",
+    )
     args = cli.parse_args()
     try:
-        pair = json.loads(args.pair.read_text(encoding="utf-8"))
-        if args.mode == "compare":
+        if args.mode in ("blind", "audit"):
+            import aesthetic_blind as blind_tools
+
+            if args.mode == "blind":
+                data = blind_tools.prepare(
+                    [blind_tools.read(p) for p in args.pairs],
+                    args.out,
+                    args.blocks,
+                    args.with_caption,
+                )
+            else:
+                data = blind_tools.audit(args.folder, args.votes, args.sha256)
+        elif args.mode == "compare":
+            pair = json.loads(args.pair.read_text(encoding="utf-8"))
             data = compare(pair)
             if args.html:
                 with args.html.open("x", encoding="utf-8") as f:
                     f.write(sheet(pair, data))
         else:
             data = summarize(
-                pair, [json.loads(p.read_text(encoding="utf-8")) for p in args.votes]
+                json.loads(args.pair.read_text(encoding="utf-8")),
+                [json.loads(p.read_text(encoding="utf-8")) for p in args.votes],
             )
         print(json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False))
+        if args.mode == "audit" and args.strict and not data["complete"]:
+            raise SystemExit(1)
     except (ValueError, OSError, OverflowError) as error:
         cli.error(str(error))
 

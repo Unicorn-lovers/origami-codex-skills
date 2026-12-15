@@ -89,6 +89,26 @@ def measure(cp, meta, state):
             or math.dist(other["folded"]["tip"], item["folded"]["tip"]) > 1e-6
             for other in parts.values()
         )
+    return {
+        "cp_sha256": report["sha256"],
+        "parts": parts,
+        "outline": list(poly.exterior.coords),
+        "anchors": meta["anchors"],
+        **body_metrics(poly, parts),
+        "summary": {
+            "parts": len(parts),
+            "convex_distinct": sum(
+                i["convex"] and i["distinct"] for i in parts.values()
+            ),
+            "matched_fans": sum(bool(i["sources"]) for i in parts.values()),
+            "faces": len(f["FV"]),
+            "max_layers": max(map(len, state["stacks"])),
+        },
+        "scope": "One zero-thickness flat state. Source IDs count CP lines from one. Root foot is a projection, not a joint. No human, motion or independent flap claim.",
+    }
+
+
+def body_metrics(poly, parts):
     # A turned-in material corner ceases to mark the edge. Locate the baseline
     # independently at the paired roots, using the silhouette on a plain side.
     limits = list(poly.bounds)
@@ -115,22 +135,8 @@ def measure(cp, meta, state):
             nominal_gaps.append(round(v - u, 6))
             gaps.append(visible_gap(p, q, poly.boundary) if v > u else 0)
     return {
-        "cp_sha256": report["sha256"],
-        "parts": parts,
-        "outline": list(poly.exterior.coords),
-        "anchors": meta["anchors"],
         "body": [round(limits[i + 2] - limits[i], 7) for i in range(2)],
         "gaps": gaps,
         "nominal_gaps": nominal_gaps,
         "body_covered_area": round(poly.intersection(body).area, 6),
-        "summary": {
-            "parts": len(parts),
-            "convex_distinct": sum(
-                i["convex"] and i["distinct"] for i in parts.values()
-            ),
-            "matched_fans": sum(bool(i["sources"]) for i in parts.values()),
-            "faces": len(f["FV"]),
-            "max_layers": max(map(len, state["stacks"])),
-        },
-        "scope": "One zero-thickness flat state. Source IDs count CP lines from one. Root foot is a projection, not a joint. No human, motion or independent flap claim.",
     }

@@ -1,0 +1,175 @@
+{
+  "subject": "クモ",
+  "paper": {
+    "shape": "square",
+    "sheets": 1,
+    "cuts": false,
+    "glue": false
+  },
+  "nodes": [
+    {
+      "id": "首",
+      "kind": "junction"
+    },
+    {
+      "id": "腰",
+      "kind": "junction"
+    },
+    {
+      "id": "左第一脚",
+      "kind": "flap",
+      "width": 30,
+      "priority": "essential"
+    },
+    {
+      "id": "左第二脚",
+      "kind": "flap",
+      "width": 30,
+      "priority": "essential"
+    },
+    {
+      "id": "左第三脚",
+      "kind": "flap",
+      "width": 30,
+      "priority": "essential"
+    },
+    {
+      "id": "左第四脚",
+      "kind": "flap",
+      "width": 30,
+      "priority": "essential"
+    },
+    {
+      "id": "右第一脚",
+      "kind": "flap",
+      "width": 30,
+      "priority": "essential"
+    },
+    {
+      "id": "右第二脚",
+      "kind": "flap",
+      "width": 30,
+      "priority": "essential"
+    },
+    {
+      "id": "右第三脚",
+      "kind": "flap",
+      "width": 30,
+      "priority": "essential"
+    },
+    {
+      "id": "右第四脚",
+      "kind": "flap",
+      "width": 30,
+      "priority": "essential"
+    },
+    {
+      "id": "左触肢",
+      "kind": "flap",
+      "width": 28,
+      "priority": "essential"
+    },
+    {
+      "id": "右触肢",
+      "kind": "flap",
+      "width": 28,
+      "priority": "essential"
+    }
+  ],
+  "edges": [
+    {
+      "a": "首",
+      "b": "腰",
+      "length": 73.0
+    },
+    {
+      "a": "左第一脚",
+      "b": "首",
+      "length": 15
+    },
+    {
+      "a": "左第二脚",
+      "b": "首",
+      "length": 15
+    },
+    {
+      "a": "左第三脚",
+      "b": "腰",
+      "length": 15
+    },
+    {
+      "a": "左第四脚",
+      "b": "腰",
+      "length": 15
+    },
+    {
+      "a": "右第一脚",
+      "b": "首",
+      "length": 15
+    },
+    {
+      "a": "右第二脚",
+      "b": "首",
+      "length": 15
+    },
+    {
+      "a": "右第三脚",
+      "b": "腰",
+      "length": 15
+    },
+    {
+      "a": "右第四脚",
+      "b": "腰",
+      "length": 15
+    },
+    {
+      "a": "左触肢",
+      "b": "首",
+      "length": 14
+    },
+    {
+      "a": "右触肢",
+      "b": "首",
+      "length": 14
+    }
+  ],
+  "surfaces": [
+    {
+      "id": "胴",
+      "root": "腰",
+      "min_area": 11680.0
+    }
+  ],
+  "body": [
+    100,
+    146
+  ],
+  "pose": "背面からの平面図。頭が上。無地、一辺400座標単位。",
+  "signature": "体の左右に四対の脚と前端に一対の触肢。",
+  "gates": {
+    "length_relative": 0.15,
+    "body_relative": 0.12,
+    "min_valley": 4,
+    "silhouette": "指定の全先端が異なる凸角。両側の脚の間に胴まで戻る輪郭。",
+    "fidelity": "無記名での対象識別と部位の自然さは別途人間に聞く。"
+  },
+  "edge_order": {
+    "left": [
+      "左第一脚",
+      "左第二脚",
+      "左第三脚",
+      "左第四脚"
+    ],
+    "right": [
+      "右第一脚",
+      "右第二脚",
+      "右第三脚",
+      "右第四脚"
+    ],
+    "top": [
+      "左触肢",
+      "右触肢"
+    ],
+    "bottom": []
+  }
+}

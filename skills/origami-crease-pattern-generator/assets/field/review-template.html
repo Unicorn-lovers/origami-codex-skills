@@ -1,0 +1,744 @@
+<!doctype html>
+<html lang="ja">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>創作折り紙　構造と判断</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: auto;
+      max-width: 1390px;
+      padding: 20px 3.7vw 42px;
+      background: #f5f6f3;
+      color: #17343d;
+      font:
+        14px/1.64 system-ui,
+        sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    header,
+    .line,
+    nav,
+    .controls,
+    .labels {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex-wrap: wrap;
+    }
+    header,
+    .line {
+      justify-content: space-between;
+    }
+    header {
+      margin: 5px 0 24px;
+      border-bottom: 1px solid #bdcdcc;
+      padding-bottom: 17px;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: clamp(19px, 2.2vw, 28px);
+      letter-spacing: 0.04em;
+    }
+    h2 {
+      font-size: 17px;
+    }
+    h3 {
+      font-size: 14px;
+    }
+    nav {
+      gap: 6px;
+    }
+    button,
+    select {
+      font: inherit;
+      border: 1px solid #bccdcc;
+      background: #fff;
+      color: #1b3b43;
+      padding: 7px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      max-width: 100%;
+    }
+    button:hover {
+      border-color: #117976;
+    }
+    button[aria-pressed="true"] {
+      background: #123b44;
+      color: white;
+      border-color: #123b44;
+    }
+    button:focus-visible,
+    select:focus-visible {
+      outline: 3px solid #e48850;
+    }
+    a {
+      color: #056560;
+    }
+    small,
+    .note {
+      color: #516a70;
+      font-size: 12px;
+    }
+    main {
+      display: grid;
+      grid-template-columns: minmax(220px, 26%) minmax(0, 1fr);
+      gap: 15px;
+      margin: 16px 0;
+    }
+    .paper {
+      padding: 17px 18px;
+      border: 1px solid #cddad9;
+      border-radius: 11px;
+      background: white;
+      min-width: 0;
+    }
+    .sections {
+      display: grid;
+      gap: 15px;
+      align-content: start;
+    }
+    aside button {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      text-align: left;
+      margin-top: 6px;
+      padding: 7px 9px;
+      gap: 6px;
+      font-size: 13px;
+    }
+    aside h3 {
+      margin-top: 15px;
+    }
+    aside small {
+      font-size: 12px;
+    }
+    aside button[aria-pressed="true"] small {
+      color: #ddf0ef;
+    }
+    .ok {
+      color: #026d62;
+    }
+    .bad {
+      color: #ab481c;
+    }
+    .figures {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin: 12px 0;
+    }
+    figure {
+      min-width: 0;
+      margin: 0;
+      padding: 10px;
+      border: 1px solid #dae3e2;
+      border-radius: 6px;
+    }
+    figcaption {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 4px;
+      flex-wrap: wrap;
+      font-weight: 600;
+    }
+    figcaption small {
+      font-weight: 400;
+    }
+    figure svg {
+      display: block;
+      width: 100%;
+      max-height: 335px;
+    }
+    .labels {
+      gap: 6px;
+    }
+    .labels button {
+      font-size: 12px;
+      padding: 4px 9px;
+    }
+    .spec {
+      display: flex;
+      justify-content: space-around;
+      background: #f1f6f5;
+      border-radius: 7px;
+      margin-top: 12px;
+      padding: 10px;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .spec b {
+      font-size: 19px;
+      margin-left: 7px;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      text-align: right;
+      font-size: 13px;
+    }
+    th {
+      font-weight: 500;
+      color: #4b6368;
+    }
+    td,
+    th {
+      border-bottom: 1px solid #e2e9e8;
+      padding: 6px 3px;
+    }
+    th:first-child,
+    td:first-child {
+      text-align: left;
+    }
+    .scroll {
+      overflow: auto;
+    }
+    tr:last-child td {
+      border-bottom: 0;
+    }
+    summary {
+      cursor: pointer;
+    }
+    p {
+      margin: 8px 0;
+      overflow-wrap: anywhere;
+    }
+    .call {
+      border-left: 3px solid #e27b43;
+      padding-left: 11px;
+      margin: 15px 0;
+    }
+    .dual {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 15px;
+    }
+    section[hidden] {
+      display: none;
+    }
+    strong {
+      color: #076762;
+    }
+    .info h3 {
+      margin-top: 15px;
+    }
+    .info a {
+      overflow-wrap: anywhere;
+    }
+    .wide {
+      max-width: 95%;
+    }
+    .stats {
+      color: #566c73;
+      font-size: 13px;
+    }
+    .stats b {
+      color: #133a43;
+      font-size: 17px;
+    }
+    .stamp {
+      border-radius: 4px;
+      background: #e7f4ee;
+      display: inline-block;
+      padding: 4px 8px;
+      color: #146255;
+      font-size: 12px;
+    }
+    #selectCase {
+      width: 100%;
+    }
+    #read {
+      margin-top: 18px;
+    }
+    .digit {
+      font-size: 21px;
+    }
+    #brief {
+      margin-top: 10px;
+    }
+    #detail {
+      margin-bottom: 0;
+    }
+    @media (max-width: 860px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+      aside .list {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px 8px;
+      }
+      .paper {
+        padding: 13px;
+      }
+      .dual {
+        grid-template-columns: 1fr;
+      }
+      body {
+        padding: 13px;
+      }
+      header {
+        margin-bottom: 14px;
+      }
+      nav button {
+        font-size: 13px;
+      }
+      aside button {
+        margin-top: 2px;
+      }
+      aside h3 {
+        margin-bottom: 6px;
+      }
+    }
+    @media (max-width: 510px) {
+      .figures {
+        gap: 5px;
+      }
+      figure {
+        padding: 5px;
+      }
+      figcaption {
+        font-size: 12px;
+      }
+      small,
+      .note {
+        font-size: 11px;
+      }
+      nav button,
+      .controls button {
+        font-size: 12px;
+        padding: 5px 8px;
+      }
+      .spec {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 5px;
+      }
+      .spec b {
+        font-size: 16px;
+      }
+      table {
+        font-size: 12px;
+      }
+      aside button {
+        font-size: 11px;
+        padding: 5px;
+      }
+      aside small {
+        font-size: 10px;
+      }
+      h2 {
+        font-size: 15px;
+      }
+      .labels button {
+        font-size: 11px;
+      }
+      #brief {
+        font-size: 12px;
+      }
+    }
+  </style>
+  <header>
+    <h1>創作折り紙　構造と判断</h1>
+    <nav>
+      <button id="designTab" aria-pressed="true">紙面と折り姿</button
+      ><button id="accountTab" aria-pressed="false">制作記の照合</button
+      ><button id="saveLog">観察帳を保存 ↓</button>
+    </nav>
+  </header>
+  <section id="design">
+    <div class="line">
+      <div id="subjects" class="controls"></div>
+      <div id="stats" class="stats"></div>
+    </div>
+    <main>
+      <div class="sections">
+        <aside class="paper">
+          <h2>部位の配置</h2>
+          <div id="options"></div>
+          <p class="note">
+            等間隔は各区画の中心に根元を置きます。等しい余白は根元の幅を先に引き、残りを両端と部位の間に配ります。
+          </p>
+        </aside>
+        <div class="paper">
+          <h2>判定条件</h2>
+          <p id="brief"></p>
+          <p class="note">
+            一辺 400
+            の正方形。厚みゼロで平坦に重ねたときの輪郭、根元の順序と幅、突出長、胴の寸法と面積、部位の間隔を確認。実紙での折順、立体の姿勢、題材の識別は未検証です。
+          </p>
+        </div>
+      </div>
+      <div class="sections">
+        <div id="visual" class="paper"></div>
+        <div class="paper" id="detect">
+          <h2>展開図から先端を探す</h2>
+          <p class="note">部位名を伏せて候補を抽出し、設計時に指定した原紙上の点と照合します。</p>
+          <div id="scores"></div>
+        </div>
+      </div>
+    </main>
+  </section>
+  <section id="accounts" hidden>
+    <div class="line">
+      <h2 id="unit"></h2>
+      <label
+        >参照から除外　<select id="split">
+          <option value="family_author">同じ題材群とその全作者</option>
+          <option value="family">同じ題材群</option>
+          <option value="author">同じ作者</option>
+          <option value="work">同じ作品</option>
+        </select></label
+      >
+    </div>
+    <div class="dual" id="read">
+      <div class="sections">
+        <article class="paper">
+          <h2>変更の分類が一致した件数</h2>
+          <div id="rates"></div>
+          <p class="note">
+            全件を分母とし、単独首位が制作記の分類と同じ場合だけ一致とします。資料を読んだ後の分類を使うため、新作での予測精度は未検証です。
+          </p>
+        </article>
+        <div class="paper">
+          <h2>選択した判断と比較する</h2>
+          <div id="match"></div>
+        </div>
+      </div>
+      <article class="paper info">
+        <select id="selectCase" aria-label="制作記"></select>
+        <div id="caseStory"></div>
+      </article>
+    </div>
+  </section>
+  <script>
+    const db = /*PAYLOAD*/null;
+    const $ = (k) => document.getElementById(k);
+    const esc = (x) =>
+      String(x)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    const btn = (k, label, on) =>
+      '<button data-k="' + k + '" aria-pressed="' + on + '">' + label + "</button>";
+    const labels = { centres: "等間隔", clearance: "等しい余白" };
+    const statusOf = (v) =>
+      ({
+        pass: "適合",
+        fail: "不適合",
+        ambiguous: "判定保留",
+        incomplete: "情報不足",
+        rejected: "配置不可",
+        unresolved: "未解決",
+      })[v] || "保留";
+    const why = (v) =>
+      ({
+        solver_timeout: "層順の探索が制限時間に達しました。",
+        solver_error: "層順を確定できませんでした。",
+        "numeric intersection requires more precision": "交点を小数 7 桁に丸めると許容誤差を超えます。",
+      })[v] || v;
+    const variants = ["直角", "直角・角処理", "傾斜", "傾斜・角処理", "逆傾斜", "逆傾斜・角処理"];
+    const trialName = (t) => variants[Number(t.id.slice(-2)) - 1];
+    function save(data, file, type) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([data], { type }));
+      a.download = file;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    }
+    function switchTab(first) {
+      $("accounts").hidden = first;
+      $("design").hidden = !first;
+      $("designTab").setAttribute("aria-pressed", first);
+      $("accountTab").setAttribute("aria-pressed", !first);
+      if (!first) source();
+    }
+    function table(head, body) {
+      return (
+        '<div class="scroll"><table><thead><tr>' +
+        head.map((x) => "<th>" + x + "</th>").join("") +
+        "</tr></thead><tbody>" +
+        body.map((r) => "<tr>" + r.map((x) => "<td>" + x + "</td>").join("") + "</tr>").join("") +
+        "</tbody></table></div>"
+      );
+    }
+    let sub = 0,
+      idx = 0,
+      key = 0;
+    function choose(id, fn) {
+      $(id).onclick = (e) => {
+        const x = e.target.closest("[data-k]");
+        if (x) fn(+x.dataset.k);
+      };
+    }
+    function view() {
+      const item = db.cases[sub],
+        { trials, edge_order } = item,
+        t = trials[idx];
+      $("subjects").innerHTML = db.cases.map((d, j) => btn(j, esc(d.subject), j === sub)).join("");
+      $("stats").innerHTML =
+        "適合 <b>" +
+        trials.filter((f) => f.status === "pass").length +
+        " / " +
+        trials.length +
+        "</b> 案　未解決 <b>" +
+        trials.filter((f) => f.status === "unresolved").length +
+        "</b> 案";
+      $("options").innerHTML = Object.entries(labels)
+        .map(
+          ([method, label]) =>
+            "<h3>" +
+            label +
+            '</h3><div class="list">' +
+            trials
+              .map((v, i) =>
+                v.method === method
+                  ? btn(
+                      i,
+                      trialName(v) +
+                        '<small class="' +
+                        (v.status === "pass" ? "ok" : "bad") +
+                        '">' +
+                        statusOf(v.status) +
+                        "</small>",
+                      idx === i,
+                    )
+                  : "",
+              )
+              .join("") +
+            "</div>",
+        )
+        .join("");
+      $("brief").textContent = Object.values(edge_order).flat().join("、");
+      const title = labels[t.method] + "　" + trialName(t);
+      $("detect").hidden = !t.recognition;
+      if (!t.cp) {
+        $("visual").innerHTML =
+          "<h2>" +
+          title +
+          '</h2><p class="call">' +
+          statusOf(t.status) +
+          "　" +
+          esc(why(t.reason)) +
+          '</p><p class="note">層順の計算は呼び出しごとに ' +
+          item.timeout +
+          " 秒まで。未解決の案を折れないと判定することはできません。</p>";
+        return;
+      }
+      const entries = Object.entries(t.parts_data),
+        [name, v] = entries[key] || entries[0],
+        cp = t.cp.trim().split(/\r?\n/);
+      const lines = cp
+        .map((line, j) => {
+          const [m, x, y, u, w] = line.trim().split(/\s+/).map(Number);
+          const hl = v.sources.includes(j + 1);
+          return (
+            '<path d="M' +
+            x +
+            " " +
+            y +
+            "L" +
+            u +
+            " " +
+            w +
+            '" fill="none" stroke="' +
+            (hl ? "#cf5619" : m === 2 ? "#b74c46" : m === 3 ? "#236199" : "#173b45") +
+            '" stroke-width="' +
+            (hl ? 3 : m === 1 ? 1.9 : 1.3) +
+            '"/>'
+          );
+        })
+        .join("");
+      const shape = (part, tr) =>
+        '<polygon points="' +
+        [part.tip, ...part.roots].map(tr).join(" ") +
+        '" stroke="#c24c11" stroke-width="1.4" fill="#fcac64" fill-opacity=".7"/><circle cx="' +
+        tr(part.tip)[0] +
+        '" cy="' +
+        tr(part.tip)[1] +
+        '" r="4.5" fill="#c84d13" stroke="white" stroke-width="1.4"/>';
+      const center = [0, 1].map((j) => {
+        const xs = t.outline.map((c) => c[j]);
+        return (Math.max(...xs) + Math.min(...xs)) / 2;
+      });
+      const scale =
+        374 / Math.max(...t.outline.flatMap((p) => p.map((x, j) => 2 * Math.abs(x - center[j]))));
+      const tr = ([x, y]) => [(x - center[0]) * scale * t.sign, (y - center[1]) * scale];
+      const pic = (a, b, content) =>
+        "<figure><figcaption>" +
+        a +
+        "<small>" +
+        b +
+        '</small></figcaption><svg role="img" aria-label="' +
+        a +
+        '" viewBox="-222 -222 444 444">' +
+        content +
+        "</svg></figure>";
+      const form =
+        '<polygon points="' +
+        t.outline.map(tr).join(" ") +
+        '" fill="#d9e9e5" stroke="#23515a" stroke-width="2.1" stroke-linejoin="round"/>';
+      const figures =
+        pic(
+          "展開図",
+          '<span style="color:#b74c46">山</span>　<span style="color:#236199">谷</span>',
+          lines + shape(v.material, (p) => p),
+        ) + pic("平坦投影", "頭側が上", form + shape(v.folded, tr));
+      $("visual").innerHTML =
+        '<div class="line"><h2>' +
+        title +
+        '　<span class="stamp">' +
+        statusOf(t.status) +
+        '</span></h2><button id="cpSave">展開図を保存 ↓</button></div><div class="figures">' +
+        figures +
+        '</div><div class="labels" id="parts">' +
+        entries.map(([n], i) => btn(i, esc(n), n === name)).join("") +
+        '</div><p class="note" id="detail">選択中の根幅 ' +
+        v.width +
+        "　突出長 " +
+        v.depth +
+        "　関連する折り線の行 " +
+        (v.sources.join("、") || "対応なし") +
+        '</p><div class="spec">' +
+        [
+          ["面数", t.faces],
+          ["最大積層数", t.max_layers],
+          ["最小の隙間", t.gap],
+          ["別々の凸角", t.convex_distinct],
+        ]
+          .map(([k, n]) => "<div>" + k + "<b>" + n + "</b></div>")
+          .join("") +
+        '</div><p class="note">両図は個別に拡大。橙の三角は先端と二つの根元を結んだ範囲です。</p>' +
+        '<details class="note"><summary>積層の照合</summary><p>投影の分割領域 ' + t.layers.cells + '　順序を照合した面の組 ' + t.layers.ordered_pairs + '　面積と層数の積の総和 ' + t.layers.layer_weighted_area.toFixed(3) + ' / 160000</p></details>';
+      $("cpSave").onclick = () => save(t.cp, "case-" + (sub + 1) + "-" + t.id + ".cp", "text/plain");
+      choose("parts", (i) => {
+        key = i;
+        view();
+      });
+      if (t.recognition)
+        $("scores").innerHTML = table(
+          ["抽出条件", "一致", "余分", "見落とし"],
+          Object.entries({
+            wedge: "開き角 60° 以下",
+            convex: "外形の凸角",
+            paired: "対になった扇",
+            exposed_pair: "扇の対と重ならない凸角",
+          }).map(([m, l]) => {
+            const z = t.recognition[m];
+            return [l, z.matched, z.extra, z.missed];
+          }),
+        );
+    }
+    const moves = {
+      budget: "配分の変更",
+      reserve: "余りの転用",
+      remap: "対応の変更",
+      split: "分岐",
+      route: "経路の変更",
+      restore: "直前に戻す",
+      omit: "省略",
+    };
+    const models = {
+      most_frequent: "全体の最頻",
+      link_only: "関係別の最頻",
+      link_needs: "関係と必要な性質",
+      roles: "全条件",
+      no_link: "関係を外す",
+      pooled_signs: "兆候の部位を区別しない",
+      allow_conflicts: "競合も許す",
+      needs_only: "必要な性質のみ",
+    };
+    function source() {
+      const rep = db.transfer[$("split").value],
+        u = rep.units;
+      $("unit").textContent =
+        u.authors + " 名の作家　" + u.works + " 作品　" + u.decisions + " 件の判断";
+      const c = db.records[+$("selectCase").value],
+        r = rep.rows.find((q) => q.id === c.id),
+        a = c.account,
+        p = c.publication;
+      $("rates").innerHTML = table(
+        ["参照条件", "一致", "単独首位", "同点", "該当なし"],
+        Object.entries(models).map(([m, l]) => {
+          let q = rep[m];
+          return [
+            l,
+            "<strong>" + q.correct_unique + " / " + q.total + "</strong>",
+            q.unique,
+            q.ties,
+            q.no_match,
+          ];
+        }),
+      );
+      $("match").innerHTML =
+        "<p>" +
+        esc(c.id) +
+        "　記録の分類　<strong>" +
+        esc(moves[r.observed_code]) +
+        "</strong></p>" +
+        table(
+          ["参照条件", "候補"],
+          Object.entries(models)
+            .slice(0, 4)
+            .map(([m, l]) => [l, r[m].map((t) => esc(moves[t])).join("、") || "該当なし"]),
+        ) +
+        '<p class="note">全条件で最も近い記録　' +
+        esc(r.neighbours.join("、") || "なし") +
+        "</p>";
+      $("caseStory").innerHTML =
+        "<h3>制作記の要約</h3>" +
+        [
+          ["変更前", a.before],
+          ["選んだ操作", a.choice],
+          ["変更後", a.after],
+        ]
+          .map(([x, y]) => "<p><strong>" + x + "</strong>　" + esc(y) + "</p>")
+          .join("") +
+        '<div class="call"><b>別の解釈</b><p>' +
+        esc(c.reading.alternative) +
+        '</p></div><h3>原資料</h3><p><a target="_blank" rel="noreferrer" href="' +
+        esc(p.url) +
+        '">' +
+        esc(p.title) +
+        "</a>　" +
+        esc(p.author) +
+        '</p><p class="note">' +
+        esc(c.locator) +
+        "</p>";
+    }
+    if (db) {
+      $("selectCase").innerHTML = db.records
+        .map(
+          (c, i) => '<option value="' + i + '">' + esc(c.id + "　" + c.publication.title) + "</option>",
+        )
+        .join("");
+      $("selectCase").onchange = $("split").onchange = source;
+      $("designTab").onclick = () => switchTab(true);
+      $("accountTab").onclick = () => switchTab(false);
+      $("saveLog").onclick = () => save(db.recorder, "observe.html", "text/html");
+      choose("subjects", (i) => {
+        sub = i;
+        idx = key = 0;
+        view();
+      });
+      choose("options", (i) => {
+        idx = i;
+        key = 0;
+        view();
+      });
+      view();
+    }
+  </script>
+</html>

@@ -9,56 +9,18 @@ from pathlib import Path
 
 from aesthetic import compare, sheet
 from creative_cp_engine import construct
-from creative_design import load, plan, save, validate
+from creative_design import load, plan, save
 from creative_exact import audit_exact, parse_exact, tree_certificate
 from creative_geometry import read_cp
 from dotfold import flat_source
 from field_design import Graph, build, rows, signature, solve
 from field_measure import convex, outline
+from field_parts import assess, verify
 from shapely import LineString, Polygon
 
+__all__ = ["assess", "run"]
+
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
-
-
-def assess(spec, r):
-    g, leaves, _, by = validate(spec)
-    expected = {k for k in leaves if by[k]["priority"] == "essential"}
-    if not expected or not expected.issubset(r["parts"]):
-        return {
-            "missing": sorted(expected - r["parts"].keys()),
-            "projection": "incomplete",
-        }
-    limits = spec["gates"]
-    checks = {}
-    for k in sorted(expected):
-        x = r["parts"][k]
-        target = g[k][0][1]
-        checks[k] = {
-            "tip": x["convex"] and x["distinct"],
-            "depth": abs(x["depth"] / target - 1) <= limits["length_relative"],
-            "width_delta": x["width"] - by[k]["width"],
-        }
-    trunk = all(
-        abs(v / t - 1) <= limits["body_relative"]
-        for v, t in zip(r["body"], spec["body"])
-    )
-    area = r["body_covered_area"] >= spec["surfaces"][0]["min_area"]
-    valleys = bool(r["gaps"]) and min(r["gaps"]) >= limits["min_valley"]
-    ok = (
-        trunk
-        and area
-        and valleys
-        and all(i["tip"] and i["depth"] for i in checks.values())
-    )
-    return {
-        "measurements": checks,
-        "trunk": trunk,
-        "area": area,
-        "valleys": valleys,
-        "projection": "pass" if ok else "fail",
-        "width_matched": all(abs(i["width_delta"]) < 1e-6 for i in checks.values()),
-        "scope": "Projection uses convexity, separation, depth, body bounds and area. Width deviations reported separately. Tree realization, layer access, recognition and physical results unknown.",
-    }
 
 
 def inspect_baseline(path, source, need):
@@ -175,7 +137,7 @@ def run(subject, out, source):
             routes[name] = {
                 "sha256": result["cp_sha256"],
                 **result["summary"],
-                **assess(spec, result),
+                **verify(spec, out / name / "report.json"),
             }
         except (ValueError, subprocess.SubprocessError) as err:
             routes[name] = {"projection": "unknown", "reason": str(err)}
@@ -186,7 +148,7 @@ def run(subject, out, source):
         "edge_design": routes,
         "scope": "v12 automatic construction only, versus author-specified edge allocations. Different input effort. No claim of aggregate superiority, physical success, novelty or human judgement.",
     }
-    if all(routes[key].get("sha256") for key in ("sweep", "corners")):
+    if all(routes[key].get("projection") == "pass" for key in ("sweep", "corners")):
         try:
             contrast(spec["subject"], out)
             report["ballot"] = "ballot.html"

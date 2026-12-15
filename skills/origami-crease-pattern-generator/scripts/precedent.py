@@ -2,9 +2,13 @@
 """Transfer a reported design decision by the roles of the parts, with abstentions."""
 
 import argparse
+import hashlib
 import json
+import unicodedata
 from collections import Counter, defaultdict
 from pathlib import Path
+from typing import NamedTuple
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 ACCOUNTS = ROOT / "assets/precedents/accounts.json"
@@ -164,27 +168,57 @@ def overlap(a, b):
     return len(set(a) & set(b)) / len(set(a) | set(b)) if a or b else 0
 
 
-def similarities(target, records, erase_roles=False):
+class Features(NamedTuple):
+    link: bool = True
+    roles: bool = True
+    conflict: bool = True
+    signs: bool = True
+
+
+# All eight combinations keep the need term and sign overlap. The last two
+# remove signs altogether. Each method uses the same held-out records.
+MODELS = {
+    "roles": Features(),
+    "no_link": Features(link=False),
+    "pooled_signs": Features(roles=False),
+    "allow_conflicts": Features(conflict=False),
+    "link_pooled": Features(roles=False, conflict=False),
+    "tagged_only": Features(link=False, conflict=False),
+    "conflicts_only": Features(link=False, roles=False),
+    "without_roles": Features(link=False, roles=False, conflict=False),
+    "link_needs": Features(roles=False, conflict=False, signs=False),
+    "needs_only": Features(link=False, roles=False, conflict=False, signs=False),
+}
+FREQUENCY = ("most_frequent", "link_only")
+SPLITS = ("work", "author", "family", "family_author")
+
+
+def similarities(target, records, erase_roles=False, *, features=MODELS["roles"]):
     """No publication fields or final choices enter the similarity function."""
+    if erase_roles:
+        features = MODELS["without_roles"]
     for c in records:
         r = c["reading"]
         common = sorted(set(target["needs"]) & set(r["needs"]))
-        if not common or (not erase_roles and target["link"] != r["link"]):
+        if not common or (features.link and target["link"] != r["link"]):
             continue
-        if erase_roles:
-            a, b = (v["focus_has"] + v["other_has"] for v in (target, r))
-        else:
+        if features.conflict and any(
+            {"thin", "bulk"} <= set(target[k] + r[k])
+            for k in ("focus_has", "other_has")
+        ):
+            continue
+        score = 2 * overlap(target["needs"], r["needs"])
+        if features.signs:
             a, b = (
-                [k + ":" + w for k in ("focus_has", "other_has") for w in v[k]]
+                [
+                    (k if features.roles else "", w)
+                    for k in ("focus_has", "other_has")
+                    for w in v[k]
+                ]
                 for v in (target, r)
             )
-            if any(
-                {"thin", "bulk"} <= set(target[k] + r[k])
-                for k in ("focus_has", "other_has")
-            ):
-                continue
-        score = round(2 * overlap(target["needs"], r["needs"]) + overlap(a, b), 9)
-        yield score, common, c
+            score += overlap(a, b)
+        yield round(score, 9), common, c
 
 
 def evidence(c):
@@ -337,44 +371,139 @@ def top(items):
     return sorted({move for score, move in items if score == best})
 
 
-def check(records, by):
-    """Retrospective nearest-neighbour check on decision codes, before applying user policy."""
-    rows = []
+def article(url):
+    """Keep copies of a publication out even under a second source key."""
+    parts = urlsplit(url)
+    return parts.netloc.casefold(), parts.path.rstrip("/")
+
+
+def author_key(publication):
+    return unicodedata.normalize("NFKC", publication["author"]).strip().casefold()
+
+
+def partitions(records, by):
+    if by not in SPLITS:
+        raise ValueError("未知の除外単位")
+    groups = defaultdict(list)
     for c in records:
-        group = c["publication"][by]
-        train = [d for d in records if d["publication"][by] != group]
-        t = {
-            k: c["reading"][k]
-            for k in ("focus", "other", "link", "needs", "focus_has", "other_has")
-        }
-        row = {"id": c["id"], "held_out": group}
-        for key, erase in (("roles", False), ("without_roles", True)):
-            near = list(similarities(t, train, erase))
-            row[key] = top([(s, d["reading"]["move"]) for s, _, d in near])
-            if not erase:
-                best = max((s for s, _, d in near), default=None)
-                row["neighbours"] = [d["id"] for s, _, d in near if s == best]
-        counts_by_move = Counter(d["reading"]["move"] for d in train)
-        row["most_frequent"] = top([(n, move) for move, n in counts_by_move.items()])
-        row["observed_code"] = c["reading"]["move"]
-        rows.append(row)
+        group = {
+            "work": c["source"],
+            "author": author_key(c["publication"]),
+            "family": c["publication"]["family"],
+            "family_author": c["publication"]["family"],
+        }[by]
+        groups[group].append(c)
+    for group, held in sorted(groups.items()):
+        works = {c["source"] for c in held}
+        pages = {article(c["publication"]["url"]) for c in held}
+        authors = {author_key(c["publication"]) for c in held}
+        train = [
+            c
+            for c in records
+            if c["source"] not in works
+            and article(c["publication"]["url"]) not in pages
+            and (
+                by not in ("author", "family_author")
+                or author_key(c["publication"]) not in authors
+            )
+        ]
+        yield held[0]["publication"]["author"] if by == "author" else group, held, train
 
-    def counts(key):
-        return {
-            "total": len(rows),
-            "unique": sum(len(r[key]) == 1 for r in rows),
-            "correct_unique": sum(r[key] == [r["observed_code"]] for r in rows),
-            "ties": sum(len(r[key]) > 1 for r in rows),
-            "no_match": sum(not r[key] for r in rows),
-        }
 
+def predict(target, train):
+    """Only pre-coded descriptors come from the target, never the outcome."""
+    result = {}
+    for key in FREQUENCY:
+        counts = Counter(
+            c["reading"]["move"]
+            for c in train
+            if key == "most_frequent" or c["reading"]["link"] == target["link"]
+        )
+        result[key] = top([(n, move) for move, n in counts.items()])
+    matches = {}
+    for key, features in MODELS.items():
+        near = list(similarities(target, train, features=features))
+        best = max((s for s, _, _ in near), default=None)
+        leaders = [c for s, _, c in near if s == best]
+        matches[key] = {"score": best, "ids": [c["id"] for c in leaders]}
+        result[key] = sorted({c["reading"]["move"] for c in leaders})
+    return dict(result, neighbours=matches["roles"]["ids"], matches=matches)
+
+
+def counts(rows, key):
+    correct = sum(r[key] == [r["observed_code"]] for r in rows)
+    unique = sum(len(r[key]) == 1 for r in rows)
+    return {
+        "total": len(rows),
+        "unique": unique,
+        "correct_unique": correct,
+        "ties": sum(len(r[key]) > 1 for r in rows),
+        "no_match": sum(not r[key] for r in rows),
+        "coverage": unique / len(rows),
+        "correct_per_decision": correct / len(rows),
+        "correct_when_unique": correct / unique if unique else None,
+    }
+
+
+def check(records, by):
+    """Retrospective, deterministic group holdouts before applying user policy."""
+    records = sorted(records, key=lambda c: c["id"])
+    if not records or len({c["id"] for c in records}) != len(records):
+        raise ValueError("資料には重複のない判断 ID が必要")
+    models = (*FREQUENCY, *MODELS)
+    rows, groups = [], []
+    for group, held, train in partitions(records, by):
+        test_rows = []
+        for c in held:
+            target = {
+                k: c["reading"][k] for k in ("link", "needs", "focus_has", "other_has")
+            }
+            row = predict(target, train)
+            observed = c["reading"]["move"]
+            row.update(
+                id=c["id"],
+                source=c["source"],
+                held_out=group,
+                observed_code=observed,
+                code_in_train=any(t["reading"]["move"] == observed for t in train),
+            )
+            test_rows.append(row)
+        rows.extend(test_rows)
+        groups.append(
+            {
+                "held_out": group,
+                "test": [c["id"] for c in held],
+                "train": [c["id"] for c in train],
+                "counts": {k: counts(test_rows, k) for k in models},
+            }
+        )
+
+    rows.sort(key=lambda r: r["id"])
+    totals = {}
+    for k in models:
+        totals[k] = counts(rows, k)
+        totals[k]["group_mean_correct"] = sum(
+            group["counts"][k]["correct_per_decision"] for group in groups
+        ) / len(groups)
+    canonical = json.dumps(
+        records, sort_keys=True, ensure_ascii=False, separators=(",", ":")
+    )
     return {
         "by": by,
-        "roles": counts("roles"),
-        "without_roles": counts("without_roles"),
-        "most_frequent": counts("most_frequent"),
+        "records_sha256": hashlib.sha256(canonical.encode("utf-8")).hexdigest(),
+        "units": {
+            "decisions": len(records),
+            "works": len({c["source"] for c in records}),
+            "authors": len({author_key(c["publication"]) for c in records}),
+            "families": len({c["publication"]["family"] for c in records}),
+            "groups": len(groups),
+        },
+        "features": {name: f._asdict() for name, f in MODELS.items()},
+        **totals,
+        "absent_code_ids": [r["id"] for r in rows if not r["code_in_train"]],
+        "groups": groups,
         "rows": rows,
-        "scope": "同じ資料から後付けで符号化した選択の再照合。新作の成功率や人の直感の証明ではない。",
+        "scope": "既刊資料を事後に符号化した変更分類の再照合。同一作・同一作者の判断は独立とみなせない。実物の成否や新作の予測性能は未検証。",
     }
 
 
@@ -385,8 +514,8 @@ def replay(records):
         pool = [
             r
             for r in records
-            if r["publication"]["author"] != item["author"]
-            and r["publication"]["url"] != item["url"]
+            if author_key(r["publication"]) != author_key(item)
+            and article(r["publication"]["url"]) != article(item["url"])
         ]
         trial = transfer(item["spec"], pool)["comparisons"][0]
         item["current"] = trial["tied_best"]
@@ -406,7 +535,7 @@ def main():
     sub.add_parser("replay")
     sub.add_parser("case").add_argument("id")
     sub.add_parser("check").add_argument(
-        "--by", choices=("author", "family"), default="author"
+        "--by", choices=(*SPLITS, "all"), default="author"
     )
     args = parser.parse_args()
     try:
@@ -422,7 +551,11 @@ def main():
             if not result:
                 raise ValueError("unknown case")
         else:
-            result = check(records, args.by)
+            result = (
+                {by: check(records, by) for by in SPLITS}
+                if args.by == "all"
+                else check(records, args.by)
+            )
         print(json.dumps(result, ensure_ascii=False, indent=2))
     except (OSError, ValueError) as exc:
         parser.error(str(exc))

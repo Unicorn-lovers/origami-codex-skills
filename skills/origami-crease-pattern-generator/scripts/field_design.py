@@ -216,7 +216,7 @@ def signature(lines):
     return sorted((m, *sorted(((x, y), (u, v)))) for m, x, y, u, v in lines)
 
 
-def solve(src, folder, key, graph):
+def solve(src, folder, key, graph, *, timeout=60):
     initial = folder / (key + ".fold")
     result = folder / (key + ".json")
     save(initial, graph)
@@ -229,7 +229,7 @@ def solve(src, folder, key, graph):
             str(result),
         ],
         check=True,
-        timeout=60,
+        timeout=timeout,
     )
     state = load(result)
     check_isometry(state["fold"])
@@ -245,7 +245,7 @@ def check_isometry(f):
             require(abs(before - after) < 1e-6, "solver projection distorted a face")
 
 
-def build(design, folder, source):
+def build(design, folder, source, *, timeout=60):
     unassigned, meta = geometry(design)
     lengths = design["corners"]
     require(
@@ -254,9 +254,9 @@ def build(design, folder, source):
     )
     folder.mkdir(parents=True, exist_ok=False)
     if any(lengths):
-        base = solve(source, folder, "base", unassigned)
+        base = solve(source, folder, "base", unassigned, timeout=timeout)
         unassigned = corners(base["fold"], meta["anchors"], lengths)
-    state = solve(source, folder, "search", unassigned)
+    state = solve(source, folder, "search", unassigned, timeout=timeout)
     lines = list(rows(state["fold"]))
     cp = folder / "candidate.cp"
     cp.write_text(
@@ -274,7 +274,7 @@ def build(design, folder, source):
     fixed = Graph()
     for m, x, y, u, v in lines:
         fixed.add((x, y), (u, v), " BMV"[m])
-    verified = solve(source, folder, "state", fixed.fold())
+    verified = solve(source, folder, "state", fixed.fold(), timeout=timeout)
     require(
         signature(rows(verified["fold"])) == signature(lines),
         "fixed solution changed CP",

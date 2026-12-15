@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>一手の記録｜創作折り紙</title>
+<style>
+:root{font:16px/1.6 system-ui,sans-serif;color:#173831;background:#f6f4ee;accent-color:#006555}
+*{box-sizing:border-box}body{width:min(860px,94vw);margin:2.5vh auto 4rem}
+header{display:flex;justify-content:space-between;align-items:center;gap:1em;border-top:4px solid #17584e;padding:.9em 0}
+h1{font:600 clamp(1.4rem,5vw,2rem)/1.4 Georgia,"YuMincho",serif;margin:0}
+h2{margin:.2em 0;font:600 1.35rem/1.4 Georgia,"YuMincho",serif}
+h3{color:#905629;font-size:1em;letter-spacing:.05em;grid-column:1/-1;border-top:1px solid #d5dfd9;padding:.7em 0 0;margin:.3em 0 -.4em}
+p{margin:.2em 0 .9em}small,aside,summary{font-size:.87rem;color:#46655e}
+section{border:1px solid #d1dbd6;border-radius:8px;background:white;padding:clamp(12px,3vw,26px);margin:1em 0}
+.half{display:grid;grid-template-columns:1fr 1fr;gap:.8em 1em;margin-block:1em}
+.full{grid-column:1/-1}label{display:block;font-weight:550;min-width:0;font-size:.94rem}
+textarea,select,input[type=number]{display:block;width:100%;font:inherit;line-height:1.5;font-weight:400;font-size:16px;padding:.5em .6em;background:white;color:#173831;border:1px solid #91b1a6;border-radius:4px;margin-top:.25em}
+textarea{resize:vertical;min-height:4.1em}select{min-height:2.65em;text-overflow:ellipsis}
+:focus-visible{outline:3px solid #c5823b;outline-offset:2px}
+textarea:disabled,input:disabled,select:disabled{background:#f1f4f2;color:#35534b;opacity:1}
+label small{display:block;font-weight:400;margin-top:.15em}
+button,.pick{background:#095d52;color:white;padding:.62em 1em;border:1px solid #095d52;font:inherit;font-weight:500;border-radius:5px;cursor:pointer}
+button:hover,.pick:hover{background:#173e39;color:white}
+.pick,button.light{display:inline-block;background:transparent;color:#125f52}
+.pick{position:relative;font-size:.93rem}
+.pick:focus-within{outline:3px solid #c5823b}
+.pick input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+button:disabled,.pick:has(input:disabled){opacity:.55;cursor:default}
+.line{display:flex;flex-wrap:wrap;align-items:center;gap:.7em}
+[hidden]{display:none!important}
+output{display:block;white-space:pre-wrap;padding:.65em 1em;background:#e4ede8;border-left:3px solid #267e6f;overflow-wrap:anywhere;font-size:.94rem}
+#warning{position:sticky;top:0;background:#fff2e6;border-left-color:#ac5025;color:#742d12;z-index:2}
+#hash{overflow-wrap:anywhere;user-select:all;font-size:.84rem;display:block}
+#check{margin:.8em 0}details>summary{cursor:pointer}
+@media(max-width:610px){.half{grid-template-columns:1fr}header{flex-wrap:wrap;gap:.45rem}.pick{font-size:.86rem}body{font-size:15px}}
+</style>
+<header>
+<h1>一手の記録</h1>
+<label class="pick">記録を開く<input id="file" type="file" accept=".json,application/json" aria-label="事前または事後のJSONを開く"></label>
+</header>
+<p>折る直前に予想を残し、実際に試した後の変化と比べます。記録は手元の JSON にだけ保存します。</p>
+<aside>氏名や連絡先は書かないでください。* は必須です。分からない任意項目は空欄にします。</aside>
+<noscript>この記録には JavaScript が必要です。</noscript>
+<output id="warning" role="alert" hidden></output>
+<section>
+<h2>01　折る前</h2>
+<details id="prior" open>
+<summary>目の前の紙と選んだ一手</summary>
+<form id="before" autocomplete="off" novalidate>
+<div class="half" id="beforeFields"></div>
+<button id="lock" type="submit">予想を固定して事前 JSON を保存</button>
+</form>
+</details>
+<div id="saved" hidden>
+<output id="comparison"></output>
+<p><small>事前ファイルの SHA-256</small><code id="hash"></code></p>
+<button class="light" id="again" type="button">同じ事前 JSON を保存</button>
+</div>
+</section>
+<section id="outcome" hidden>
+<h2>02　試した後</h2>
+<p>実際の動作、紙の変化、自分の解釈を分けます。</p>
+<form id="after" autocomplete="off" novalidate>
+<div class="half" id="afterFields"></div>
+<output id="check" hidden></output>
+<button id="finish" type="submit">事後 JSON を保存</button>
+</form>
+</section>
+<output id="notice" aria-live="polite">事前 JSON の保存で、試した後の欄が開きます。</output>
+<p><small>外部送信と自動保存はありません。照合値は記録の対応を点検するもので、記録の時刻や本人性を証明しません。</small></p>
+<button id="clear" class="light" type="button">新しい記録へ</button>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const beforeType="origami.decision.before.1", afterType="origami.decision.after.1";
+const touch={rise:"抵抗が増した",ease:"抵抗が抜けた",catch:"引っ掛かった",slip:"滑った",return:"戻ろうとした",steady:"変化を感じなかった",other:"その他",unknown:"判断できない"};
+const fields={before:[
+  ["紙と手の位置"],
+  ["context","紙の種類、折り段階、支えた位置",true,"wide"],
+  ["thickness_mm","紙一枚の厚さ（mm）",false,[0.001,10],"測ったときのみ"],
+  ["layers","操作点で重なる枚数",false,[1,4096],"数えられたときのみ"],
+  ["visible","どの縁、面、隙間がどう見えるか",true],
+  ["inference","その原因をどう考えたか",false],
+  ["feel","手応え",false,touch],
+  ["contact","どの指に、いつ伝わったか",false],
+  ["次の一手"],
+  ["action","今から試す操作",true],
+  ["alternative","迷った別の操作",false,null,"その時に考えた場合のみ"],
+  ["reason","選んだ決め手",false,"wide","説明できなければ空欄"],
+  ["prediction","どこがどう変わりそうか",true],
+  ["counter","何が見えれば予想を見直すか",false],
+  ["measure","距離を比べる二点と観察条件",false,null,"数値で予想する場合のみ"],
+  ["predicted_mm","予想した距離（mm）",false,[0,10000]]
+],after:[
+  ["実際の操作"],
+  ["status","どこまで試したか",true,{as_chosen:"選んだ通り",changed:"途中で操作を変更",stopped:"途中で中止"}],
+  ["actual","実際の手の動きと止めた位置",true],
+  ["feel","操作中の手応え",true,touch],
+  ["contact","どの指に、いつ伝わったか",false],
+  ["観察と予想の差"],
+  ["visible","最初に変わった箇所と、他の部分の動き",true],
+  ["released","指を離した後に見えたこと",false],
+  ["elapsed_s","離してから観察まで（秒）",false,[0,86400]],
+  ["observed_mm","同じ二点と条件で測った距離（mm）",false,[0,10000]],
+  ["match","事前の予想との対応",true,{yes:"予想に沿った",partly:"一部だけ沿った",no:"違った",unknown:"比較できない"}],
+  ["difference","最初に予想と違ったこと",false],
+  ["新しく見えた可能性"],
+  ["discovery","予想外の構造や表情",true,{yes:"見つけた",no:"見つからなかった",unknown:"判断できない"}],
+  ["structure","どこにどんな形が現れたか",false],
+  ["direction","この後の方針",true,{keep:"そのまま続ける",method:"折り方を変える",goal:"表現の狙いを変える",subject:"別の題材に見立てる",pause:"一旦保留"}],
+  ["decision","次の一手と、そのきっかけ",false],
+  ["interpretation","後から考えた理由や別の説明",false,"wide"]
+]};
+const schema={};
+function present(value){return value!==null;}
+function assert(ok,message){if(!ok)throw new Error(message);}
+const outputs={before:null,after:null};
+let busy=false, dirty=false;
+function fieldset(stage) {
+  const schemaFor=schema[stage]={}, area=$(stage+"Fields");
+  for (const row of fields[stage]){
+    if(row.length===1){
+      const h=document.createElement("h3");h.textContent=row[0];area.append(h);continue;
+    }
+    const [key,title,required,kind,hint]=row;
+    const number=Array.isArray(kind), select=!!kind&&typeof kind==="object"&&!number;
+    const input=document.createElement(number?"input":select?"select":"textarea");
+    input.id=stage+"-"+key;
+    if(number){
+      input.type="number";input.min=kind[0];input.max=kind[1];input.step=key==="layers"?1:"any";
+    }else if(select){
+      input.add(new Option("選んでください",""));
+      for(const [value,text] of Object.entries(kind))input.add(new Option(text,value));
+    }else{
+      input.rows=2;input.maxLength=500;input.spellcheck=false;
+    }
+    const label=document.createElement("label"), span=document.createElement("span");
+    if(kind==="wide") label.className="full";
+    label.append(span,input);area.append(label);
+    if(hint){const note=document.createElement("small");note.textContent=hint;label.append(note);}
+    schemaFor[key]={input,number,select,title,required,kind,label,span};
+  }
+}
+function requiredAt(stage,key,obj){
+  if(stage==="before"){
+    if(key==="measure")return present(obj.predicted_mm);
+    if(key==="predicted_mm")return present(obj.measure);
+  }else{
+    if(key==="difference")return ["no","partly"].includes(obj.match);
+    if(key==="structure")return obj.discovery==="yes";
+    if(key==="decision")return ["method","goal","subject"].includes(obj.direction);
+    if(key==="released")return present(obj.elapsed_s);
+  }
+  return schema[stage][key].required;
+}
+function collect(stage){
+  const obj={};
+  for(const [key,f] of Object.entries(schema[stage])){
+    const val=f.input.value.trim();
+    obj[key]=f.input.validity.badInput?NaN:val===""?null:f.number?Number(val):val;
+  }
+  return obj;
+}
+function sync(stage){
+  const obj=collect(stage);
+  for(const [key,f] of Object.entries(schema[stage])){
+    const required=requiredAt(stage,key,obj);
+    f.input.required=required;
+    f.span.textContent=f.title+(required?" *":"");
+  }
+  if(stage!=="after"||!outputs.before)return;
+  const base=outputs.before.values;
+  const hasDistance=present(base.predicted_mm);
+  schema.after.observed_mm.label.hidden=!hasDistance;
+  const ok=hasDistance&&Number.isFinite(obj.observed_mm)&&obj.observed_mm>=0&&obj.observed_mm<=10000;
+  $("check").hidden=!ok;
+  if(ok){
+    const delta=obj.observed_mm-base.predicted_mm;
+    $("check").textContent="実測 − 予想　"+(delta>0?"+":"")+Number(delta.toPrecision(8))+" mm";
+  }
+}
+function sameKeys(obj,keys){
+  return obj&&typeof obj==="object"&&!Array.isArray(obj)&&Object.keys(obj).length===keys.length&&keys.every(k=>Object.hasOwn(obj,k));
+}
+function validate(stage,obj,base=null,local=false){
+  assert(sameKeys(obj,Object.keys(schema[stage])),"記録項目の不足または過剰があります。");
+  for(const [key,f] of Object.entries(schema[stage])){
+    const v=obj[key];
+    function test(ok,message){
+      if(!ok&&local)f.input.focus();
+      assert(ok,"「"+f.title+"」"+message);
+    }
+    if(v===null){test(!requiredAt(stage,key,obj),"を記入してください。");continue;}
+    if(f.number){
+      test(Number.isFinite(v)&&v>=f.kind[0]&&v<=f.kind[1],"は "+f.kind[0]+" から "+f.kind[1]+" の範囲で記入してください。");
+      if(key==="layers")test(Number.isInteger(v),"には整数を記入してください。");
+    }else if(f.select){
+      test(typeof v==="string"&&Object.hasOwn(f.kind,v),"の選択を確認してください。");
+    }else{
+      test(typeof v==="string"&&v.trim()===v&&v.length<=500&&v.length>0&&!/[\u0000-\u0008\u000b-\u001f\u007f]/u.test(v),"は空白だけにせず、500字以内で記入してください。");
+    }
+  }
+  if(stage==="before"){
+    assert(obj.action!==obj.alternative,"別の操作がなければその欄は空欄にしてください。");
+  }else{
+    assert(present(base.predicted_mm)||!present(obj.observed_mm),"距離の予想がありません。");
+    assert(obj.discovery!=="no"||!present(obj.structure),"構造の観察と発見の選択を確認してください。");
+  }
+}
+const bytes=raw=>new TextEncoder().encode(raw);
+const wire=obj=>JSON.stringify(obj,null,2)+"\n";
+async function hash(raw){
+  assert(globalThis.crypto?.subtle,"SHA-256 対応のブラウザで、元の HTML を開いてください。");
+  const result=await crypto.subtle.digest("SHA-256",bytes(raw));
+  return Array.from(new Uint8Array(result),b=>b.toString(16).padStart(2,"0")).join("");
+}
+function send(stage){
+  const blob=new Blob([wire(outputs[stage])],{type:"application/json"});
+  const url=URL.createObjectURL(blob),link=document.createElement("a");
+  link.href=url;link.download=stage+"-"+$("hash").textContent.slice(0,12)+".json";
+  link.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
+}
+function show(stage,record,fingerprint){
+  outputs[stage]=record;
+  for(const [key,f] of Object.entries(schema[stage])){
+    f.input.value=record.values[key]??"";
+    f.input.disabled=true;
+  }
+  sync(stage);
+  if(stage==="before"){
+    $("prior").open=false;
+    $("lock").hidden=true;
+    $("saved").hidden=false;
+    $("outcome").hidden=false;
+    $("hash").textContent=fingerprint;
+    const v=record.values;
+    $("comparison").textContent="操作　"+v.action+"\n予想　"+v.prediction+(present(v.predicted_mm)?"\n"+v.measure+"　"+v.predicted_mm+" mm":"");
+    sync("after");
+  }else{
+    $("finish").textContent="同じ事後 JSON を保存";
+  }
+  dirty=false;
+}
+async function handle(fn){
+  if(busy)return;
+  busy=true;$("warning").hidden=true;
+  try{await fn();}
+  catch(error){$("warning").textContent=error.message;$("warning").hidden=false;$("warning").scrollIntoView({block:"nearest"});}
+  finally{busy=false;}
+}
+async function saveBefore(){
+  if(outputs.before)return;
+  const values=collect("before");validate("before",values,null,true);
+  const attempt=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
+  const record={format:beforeType,basis:"first_person",attempt,values};
+  const checksum=await hash(wire(record));
+  assert(wire(collect("before"))===wire(values),"入力内容が変わりました。もう一度保存してください。");
+  show("before",record,checksum);
+  send("before");
+  $("notice").textContent="事前ファイルの保存先を確認してから、紙を操作してください。";
+  $("saved").scrollIntoView({block:"start"});
+}
+async function saveAfter(){
+  assert(outputs.before,"先に事前 JSON を保存するか開いてください。");
+  if(!outputs.after){
+    const values=collect("after");validate("after",values,outputs.before.values,true);
+    const record={format:afterType,basis:"first_person",before_sha256:$("hash").textContent,before:outputs.before,values};
+    assert(await hash(wire(record.before))===record.before_sha256,"事前ファイルに対応しません。");
+    assert(wire(collect("after"))===wire(values),"入力内容が変わりました。もう一度保存してください。");
+    show("after",record);
+  }
+  send("after");$("notice").textContent="事後ファイルの保存先を確認してください。";
+}
+async function loadFile(file){
+  if(!file)return;
+  assert(file.size>0&&file.size<=262144,"この画面で保存した 256 KiB 以下の JSON を選んでください。");
+  const raw=new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer());
+  let record;
+  try{record=JSON.parse(raw);}catch{throw new Error("JSON を読み取れません。");}
+  assert(wire(record)===raw,"この画面で保存した原本を開いてください。整形や改行の変更も照合に影響します。");
+  const completed=record?.format===afterType;
+  const prior=completed?record.before:record;
+  assert(sameKeys(prior,["format","basis","attempt","values"])&&prior.format===beforeType&&prior.basis==="first_person"
+    &&typeof prior.attempt==="string"&&/^[a-f0-9]{32}$/.test(prior.attempt),"対応する事前記録がありません。");
+  validate("before",prior.values);
+  const checksum=await hash(wire(prior));
+  if(completed){
+    assert(sameKeys(record,["format","basis","before_sha256","before","values"])&&record.basis==="first_person","事後記録の形式を確認してください。");
+    assert(record.before_sha256===checksum,"事前の SHA-256 が一致しません。");
+    validate("after",record.values,prior.values);
+  }
+  if(outputs.before){
+    assert($("hash").textContent===checksum,"画面で開いている事前記録と一致しません。別の記録なら「新しい記録へ」を押してください。");
+    assert(completed&&!outputs.after,"この記録はすでに固定されています。");
+  }
+  assert(!dirty,"未保存の入力があります。記録を切り替えるには「新しい記録へ」を押してください。");
+  if(!outputs.before)show("before",prior,checksum);
+  if(completed)show("after",record);
+  $("notice").textContent=completed?"事後記録を開き、事前の照合値を確認しました。":"事前記録を開きました。試した後に続きを記録できます。";
+}
+for(const stage of ["before","after"]){
+  fieldset(stage);sync(stage);
+  $(stage).addEventListener("input",()=>{dirty=true;sync(stage);});
+  $(stage).onsubmit=event=>{event.preventDefault();handle(stage==="before"?saveBefore:saveAfter);};
+}
+$("again").onclick=()=>send("before");
+$("file").onchange=event=>{
+  const file=event.target.files[0];event.target.value="";
+  handle(()=>loadFile(file));
+};
+$("clear").onclick=()=>{
+  if(busy)return;
+  if((dirty||outputs.before)&&!confirm("画面の入力を消します。保存したファイルは残ります。続けますか。"))return;
+  for(const stage of ["before","after"]){
+    outputs[stage]=null;$(stage).reset();
+    for(const f of Object.values(schema[stage]))f.input.disabled=false;
+    sync(stage);
+  }
+  dirty=false;$("prior").open=true;$("saved").hidden=true;$("lock").hidden=false;
+  $("outcome").hidden=true;$("warning").hidden=true;$("check").hidden=true;
+  $("finish").textContent="事後 JSON を保存";$("hash").textContent="";$("comparison").textContent="";
+  $("notice").textContent="事前 JSON の保存で、試した後の欄が開きます。";scrollTo(0,0);
+};
+window.addEventListener("beforeunload",event=>{if(dirty){event.preventDefault();event.returnValue=true;}});
+</script>
+</html>
