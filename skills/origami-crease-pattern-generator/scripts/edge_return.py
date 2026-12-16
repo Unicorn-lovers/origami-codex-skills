@@ -12,7 +12,7 @@ from needle import edge_slots
 from sheet_plan import AXES, Route, Wing, alignments, arrange, overlap
 
 
-def _margin(rows, axis, side, d, b, e, *, groups=None, prefer=None):
+def _margin(rows, axis, side, d, b, e, *, groups=None, prefer=None, aspect=False):
     from reachable_design import match
 
     pairs = groups or match(rows, AXES[axis])
@@ -26,6 +26,10 @@ def _margin(rows, axis, side, d, b, e, *, groups=None, prefer=None):
     speed = max(dims.values())
     for group in pairs:
         choices = [2 * b, b] + [b * k / 16 for k in range(3, 16)]
+        if aspect and b < speed:
+            # For a compressed strip the target ratio depends on depth,
+            # whereas the traditional grid uses the strip's half-width.
+            choices.append(speed / 4)
         if b == 22.5 and d == 24:
             choices.extend([6, 4.5])
 

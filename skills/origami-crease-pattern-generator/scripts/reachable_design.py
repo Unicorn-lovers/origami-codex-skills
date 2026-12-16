@@ -423,17 +423,22 @@ def assembly(path, b, r, *, relocate=False, joint=False):
         for subset in alternatives():
             if len(attempts) >= 12:
                 break
-            w, h = r["body"]
-            try:
-                shoulder_plan(
-                    [(0, 0), (w, 0), (0, h), (w, h)],
-                    r["projected"],
-                    subset,
-                    targets,
-                )
-            except ValueError as exc:
-                attempts.append({"shoulders": list(subset), "reason": str(exc)})
-                continue
+            # A body hinge changes the separating normal and hence the
+            # space available to every later shoulder. Test those layouts
+            # with their actual panels inside carry(), even when the
+            # unbent greedy placement would reject this ordering.
+            if not (joint and b.get("arch")):
+                w, h = r["body"]
+                try:
+                    shoulder_plan(
+                        [(0, 0), (w, 0), (0, h), (w, h)],
+                        r["projected"],
+                        subset,
+                        targets,
+                    )
+                except ValueError as exc:
+                    attempts.append({"shoulders": list(subset), "reason": str(exc)})
+                    continue
             for factor in (1, 0.45):
                 chosen = [dict(x, degrees=x["degrees"] * factor) for x in subset]
                 try:

@@ -122,7 +122,21 @@ def _joints(parts, profile):
         slopes[name] = angle
 
 
-def _arch(anchors, parts, arch):
+def _arch(anchors, parts, arch, body_panels=None):
+    require(
+        body_panels is None
+        or (
+            arch is not None
+            and isinstance(body_panels, list)
+            and len(body_panels) == 2
+            and any(body_panels)
+            and all(
+                type(d) in (int, float) and (d == 0 or 0.15 <= d <= 0.44)
+                for d in body_panels
+            )
+        ),
+        "invalid body panels",
+    )
     if arch is None:
         return []
     axis, angle, *extra = arch
@@ -153,12 +167,20 @@ def _arch(anchors, parts, arch):
     gaps = list(zip([a] + [v for _, v in occupied], [u for u, _ in occupied] + [b]))
     margin = (b - a) * 0.015
     result = []
-    for sign, edge in ((-1, a), (1, b)):
+    require(
+        body_panels is None or n == 1,
+        "independent panel widths require one rib per side",
+    )
+    for sign, edge, width in zip(
+        (-1, 1), (a, b), body_panels or [0.24, 0.24], strict=True
+    ):
+        if not width:
+            continue
         # Choose clear stations on each side, always hinging the outer strip
         # first. An inner turn then carries all its descendants rigidly.
         selected = []
         for j in range(n):
-            t = edge - sign * (0.24 if n == 1 else 0.08 + 0.31 * j / (n - 1)) * (b - a)
+            t = edge - sign * (width if n == 1 else 0.08 + 0.31 * j / (n - 1)) * (b - a)
             targets = []
             for lo, hi in gaps:
                 if sign < 0:
@@ -173,6 +195,12 @@ def _arch(anchors, parts, arch):
             if targets:
                 selected.append(min(targets)[1])
         require(selected, "arch would cross a root")
+        if body_panels is not None:
+            # Turning a sliver next to the edge would leave the body flat.
+            require(
+                max(abs(d - edge) for d in selected) >= 0.15 * (b - a),
+                "insufficient body panel for adjusted turn",
+            )
         for d in sorted(selected, reverse=sign > 0):
             result.append((i, sign, d, _line(i, d, -2 * SIZE, 2 * SIZE)))
     return result
@@ -415,12 +443,12 @@ def _mesh(f, blades, pose):
     return model, worst
 
 
-def articulate(folder, profile, out, *, arch=None, shoulders=None):
+def articulate(folder, profile, out, *, arch=None, shoulders=None, body_panels=None):
     """Create a 3D FOLD without modifying or recertifying the flat design."""
     folder, out = Path(folder), Path(out)
     require(out.suffix == ".fold", "output must be a .fold")
     f, parts, anchors, digest = _source(folder)
-    spine = _arch(anchors, parts, arch)
+    spine = _arch(anchors, parts, arch, body_panels)
     require(
         isinstance(profile, dict) and profile.keys() <= parts.keys(), "unknown part"
     )
@@ -467,6 +495,10 @@ def articulate(folder, profile, out, *, arch=None, shoulders=None):
         "max_distance_error": error,
         "scope": "Verified static flat input. Static pose checks panel distances, area and seams. Collision, folding sequence, thickness and real paper unverified.",
     }
+    if body_panels is not None:
+        summary["body_panels"] = body_panels
+        if 0 in body_panels:
+            summary["roll_side"] = spine[0][1]
     if branches:
         summary.update(shoulders=shoulders, branches=branches)
     if resolved != profile:

@@ -7,7 +7,7 @@ This does not split a point or create new independent tips in the flat base.
 
 import math
 from collections import defaultdict
-from itertools import pairwise
+from itertools import pairwise, product
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -196,6 +196,123 @@ def check(branches, steps, model):
     return report
 
 
+def _lead(profile, goals, parts, spine, arch, branches):
+    """Compensate the tips for lift inherited from their actual carriers."""
+    from articulate import _joints, _pose
+
+    if not goals or any(isinstance(v, dict) for v in profile.values()):
+        return profile
+    names = sorted({k for pair in goals for k in pair})
+    require(
+        all(len(g) == 2 for g in goals) and set(names) <= parts.keys(),
+        "invalid depth goal",
+    )
+    gap = 0.08 * min(parts[k]["length"] for k in names)
+
+    def height(k, bends):
+        joints = list(_joints(parts, {k: bends} if bends else {}))
+        z = [_pose(q, joints, spine, arch, branches)[2] for q in parts[k]["end"]]
+        return sum(z) / len(z)
+
+    def loss(z):
+        return sum(max(0, gap + z[b] - z[a]) ** 2 for a, b in goals)
+
+    # The root limits, reach and local folds are per tip. Its height already
+    # includes every ancestor, so a trial need only move one child.
+    current = profile.copy()
+    z = {k: height(k, profile.get(k)) for k in names}
+    for step in (24, 14, 8, 4, 2):
+        if not loss(z):
+            break
+        for k in names:
+            bends = current.get(k)
+            if not bends or bends[0][0] != 0:
+                continue
+            for delta in (-step, step):
+                angle = bends[0][1] + delta
+                option = [[0, angle], *bends[1:]]
+                try:
+                    trial = {**z, k: height(k, option)}
+                except ValueError:
+                    continue
+                if loss(trial) < loss(z):
+                    current[k], z = option, trial
+    return current
+
+
+def _layouts(folder, b, arches, attempts):
+    """Keep bilateral arches first. If blocked, reserve just one body panel."""
+    from articulate import _arch, _source
+    from joint_plan import reserve_depth
+
+    _, parts, anchors, _ = _source(folder)
+    groups = b["shoulders"]
+    profile = b["profile"]
+    sets = [set(g["tips"]) for g in groups]
+    nested = any(c < p for c in sets for p in sets)
+    flexible = nested and all(
+        not {"depth", "clearance_fraction"} & g.keys() for g in groups
+    )
+
+    def probe(arch, panels, req):
+        spine = _arch(anchors, parts, arch, panels)
+        branches = plan(anchors, parts, req, profile, spine)
+        room = min(r["depth"] for r in branches)
+        if panels and 0 in panels:
+            # Balance shoulder clearance against the change in actual
+            # body span. An oversized turn also eats into the central panel.
+            axis, side, at, _ = spine[0]
+            lo, hi = sorted({v[axis] for v in anchors})
+            span = at - lo if side < 0 else hi - at
+            nominal = 0.24 * (hi - lo)
+            room *= min(span, nominal) / max(span, nominal)
+        return room, (arch, panels, req, spine, branches)
+
+    def target(arch, panels, req, spine, branches):
+        adjusted = _lead(profile, b.get("z_gt"), parts, spine, arch, branches)
+        return arch, panels, req, adjusted
+
+    for arch in arches:
+        try:
+            _, choice = probe(arch, None, groups)
+        except ValueError as exc:
+            attempts.append({"arch": arch, "reason": str(exc)})
+            continue
+        yield target(*choice)
+
+    if not b.get("lock_axis") and tuple(arches[0][2:]) in ((), (1,)):
+        # A narrow inner strip can miss a child on the actual material.
+        # First move the two ribs independently towards the middle, then
+        # try a single end panel. Preserve at least 12% of the central span.
+        req = reserve_depth(groups) if flexible else groups
+        ends = (0.24, 0.16, 0.19, 0.33)
+        for widths, limit in (
+            (product((0.24, 0.33, 0.40, 0.44), repeat=2), 1),
+            ([(s, 0) for s in ends] + [(0, s) for s in ends], 2),
+        ):
+            options = {}
+            for low, high in widths:
+                if low == high == 0.24 and not flexible:
+                    continue
+                for arch in arches:
+                    try:
+                        room, choice = probe(arch, [low, high], req)
+                    except ValueError:
+                        continue
+                    # Keep the second mesh attempt on a different side.
+                    key = (arch[0], bool(low), bool(high))
+                    score = (room, -abs(low - 0.24) - abs(high - 0.24))
+                    if key not in options or score > options[key][0]:
+                        options[key] = score, choice
+            # Prefer the widest bottleneck. Connectivity and sweep checks
+            # on the actual mesh still decide whether a layout works.
+            for _, choice in sorted(
+                options.values(), key=lambda opt: opt[0], reverse=True
+            )[:limit]:
+                yield target(*choice)
+    yield None, None, groups, profile
+
+
 def finish(folder, b, *, joint=False):
     """Write a checked pose, turn list and frame sequence for a solved flat base."""
     from articulate import articulate
@@ -215,22 +332,43 @@ def finish(folder, b, *, joint=False):
             # every shoulder intact where the requested line cuts a carrier.
             arches.append(["y" if requested[0] == "x" else "x", *requested[1:]])
     attempts = []
-    for arch in [*arches, None]:
+    layouts = (
+        _layouts(folder, b, arches, attempts)
+        if joint and requests and arches
+        else ((a, None, requests, b["profile"]) for a in [*arches, None])
+    )
+    for arch, panels, groups, profile in layouts:
         with TemporaryDirectory() as tmp:
             pose = Path(tmp) / "pose.fold"
             try:
-                profile = b["profile"]
                 if not requests and b.get("z_gt"):
                     from create_origami import aim
 
                     profile = aim(folder, profile, arch, b["z_gt"])
                 summary = articulate(
-                    folder, profile, pose, arch=arch, shoulders=requests
+                    folder,
+                    profile,
+                    pose,
+                    arch=arch,
+                    shoulders=groups,
+                    body_panels=panels,
                 )
+                base = folder / "base" / "state.json"
+                if panels is not None and base.is_file():
+                    # An additional rib must still lift back to the original
+                    # fan mesh, even after clipping tips or returning a rail.
+                    from creative_design import load
+                    from fan_finish import lift as material_map
+
+                    model = load(pose)
+                    uv = np.array(model["file_frames"][0]["vertices_coords"])
+                    material_map(load(base)["fold"], uv, model["faces_vertices"])
                 path = trace(folder, pose)
                 require(path["finish"] == "separated", path.get("reason"))
             except ValueError as exc:
-                attempts.append({"arch": arch, "reason": str(exc)})
+                attempts.append(
+                    {"arch": arch, "body_panels": panels, "reason": str(exc)}
+                )
                 continue
             outputs = [
                 pose,

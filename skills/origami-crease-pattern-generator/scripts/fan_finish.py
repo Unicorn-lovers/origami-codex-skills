@@ -25,6 +25,24 @@ def panels(points, faces):
     return sh.polygons(sh.linearrings(points[np.concatenate(faces)], indices=indices))
 
 
+def _contained_triangle(parent, child):
+    """Prove inclusion on the serialized decimal chart, including shared edges."""
+    from creative_exact import cross, q, sub
+
+    if len(parent) != 3 or len(child) != 3:
+        return False
+    a, b, c = [tuple(map(q, p)) for p in parent]
+    u, v, w = [tuple(map(q, p)) for p in child]
+    orientation = cross(sub(b, a), sub(c, a))
+    if not orientation or not cross(sub(v, u), sub(w, u)):
+        return False
+    return all(
+        orientation * cross(sub(y, x), sub(p, x)) >= 0
+        for x, y in ((a, b), (b, c), (c, a))
+        for p in (u, v, w)
+    )
+
+
 def lift(old, points, faces):
     """Locate the unique material parent and barycentric map of every new vertex."""
     from scipy.sparse import csr_matrix
@@ -35,8 +53,17 @@ def lift(old, points, faces):
     regions = panels(points, faces)
     i, j = tree.query(sh.point_on_surface(regions), predicate="within")
     require(np.array_equal(i, np.arange(len(faces))), "missing source face")
+    # Overlay on coincident oblique edges can return the whole child as
+    # both intersection and difference. Keep the area threshold and only
+    # accept an exception after testing each vertex against all three
+    # parent edges exactly.
+    outside = sh.area(sh.difference(regions, tree.geometries[j]))
     require(
-        np.all(sh.area(sh.difference(regions, tree.geometries[j])) < 1e-5),
+        np.all(np.isfinite(outside))
+        and all(
+            _contained_triangle(raw[old["FV"][j[k]]], points[faces[k]])
+            for k in np.flatnonzero(outside >= 1e-5)
+        ),
         "new face straddles an old crease",
     )
     parent = j.tolist()

@@ -76,7 +76,7 @@ def _operations(parts, anchors, summary):
             row["degrees"],
         )
     arch = summary["arch"]
-    spine = _arch(anchors, parts, arch)
+    spine = _arch(anchors, parts, arch, summary.get("body_panels"))
     for i, s, d, _ in spine:
         yield (
             None,
@@ -177,6 +177,7 @@ def trace(folder, pose=None):
             copy,
             arch=summary["arch"],
             shoulders=summary.get("shoulders"),
+            body_panels=summary.get("body_panels"),
         )
         require(load(copy) == model, "pose or material correspondence changed")
     start = _paper(model, f)

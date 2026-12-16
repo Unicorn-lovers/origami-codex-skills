@@ -1,6 +1,6 @@
 """Plan opposed roots, local tapers and empty trunk folds in one frame."""
 
-from itertools import product
+from itertools import combinations, product
 from math import ceil, floor
 
 from delta_plan import Bank, _place
@@ -57,7 +57,7 @@ def _tapers(b, turned):
                     coords.extend(
                         [2 * lip / (1 + s), min(stop, (2 * b - 2 * lip) / (1 - s))]
                     )
-        if all(abs(u - round(u, 7)) < 1e-8 for u in coords):
+        if all(abs(u - round(u, 7)) < 1e-9 for u in coords):
             yield round(2 * b * rays[0], 7), rays
 
 
@@ -133,6 +133,83 @@ def _fans(slots, axis, b, dims, fold, options):
     )
 
 
+def _graduated(rows, axis, slots, slender):
+    """Use independent strip widths with a shared rate on the opposite ends.
+
+    Equal active depths make the half-angle rate ratio one for *every*
+    carrier. Outer rays still need d²/b of paper. At hidden ends the
+    reflected tuck must also terminate on the decimal mesh. Try 1:1 and
+    3:4, whose reflection matrix has denominator 1 or 25.
+    """
+    if not slender or not 2 <= len(slots) <= 5:
+        return
+    sides = AXES[axis]
+    active = [any(r[1] == side for r in rows) for side in sides]
+    depths = set()
+    for _, _, _, w, l in slender:
+        for step in (0.9, 0.45, 0.75, 1.125, 0.2475, 0.3465):
+            for lower in (max(3 * w, 0.75 * l), max(3 * w / 0.9, 0.75 * l)):
+                depths.add(round(step * ceil(lower / step - 1e-9), 6))
+    for d in sorted(depths):
+        if 6 * d * (0.9 + 0.72 * (len(slots) - 1)) > 400:
+            continue
+        dims = tuple(d * i for i in active)
+        opts = {k: list(_tapers(d, k)) for k in (1, OPEN_LIP)}
+        pools = []
+        for g in slots:
+            choices = {}
+            for fraction in (0.72, 0.75, 0.8, 0.875, 0.9, 1):
+                b = round(fraction * d, 6)
+                if fraction < 1 and (
+                    (len(g) < sum(active) and fraction != 0.75)
+                    or abs(d * d / b - round(d * d / b, 7)) > 1e-8
+                ):
+                    continue
+                q = Bank(
+                    *_margin(rows, axis, sides[0], d, b, d, groups=[g], aspect=True),
+                    {},
+                    (0, 0),
+                    "rail",
+                )
+                options = [q]
+                if fraction == 1:
+                    options.append(_fans([g], axis, d, dims, OPEN_LIP, opts))
+                for q in options:
+                    long_fit = any(
+                        l >= 4 * w
+                        and d >= 4 * q.widths[n]
+                        and abs(q.widths[n] / w - 1) <= 0.25
+                        and abs(d / l - 1) <= 0.25
+                        for n, _, _, w, l in g
+                    )
+                    won = sum(
+                        max(abs(q.ends[n] / l - 1), abs(q.widths[n] / w - 1)) <= 0.25
+                        for n, _, _, w, l in g
+                    )
+                    key = long_fit, won, bool(q.rays)
+                    choices.setdefault(key, q)
+            pools.append(sorted(choices.items(), reverse=True, key=lambda c: c[0])[:3])
+        for selected in product(*pools):
+            if not any(k[0] for k, _ in selected):
+                continue
+            qs = [q for _, q in selected]
+            wings = [q.route.wings[0] for q in qs]
+            if len({o.w for o in wings}) < 2:
+                continue
+            free = round(400 - 2 * sum(o.w for o in wings), 7)
+            if free < sum(2 * o.guard + 0.5 for o in wings) + 0.5:
+                continue
+            route = Route(d, dims, wings, free, 1, 0)
+            yield Bank(
+                route,
+                {n: v for q in qs for n, v in q.ends.items()},
+                {n: v for q in qs for n, v in q.widths.items()},
+                {n: v for q in qs for n, v in q.rays.items()},
+                tuple(map(max, zip(*(q.clear for q in qs)))),
+                "graduated",
+            )
+
+
 def _banks(subject, i):
     rows = subject[4]
     sides = AXES[i]
@@ -158,6 +235,7 @@ def _banks(subject, i):
         for step in (0.2475, 0.3465):
             sizes.add(step * ceil(max(3 * w, 0.75 * l) / step))
     for slots in _pairings(rows, sides):
+        yield from _graduated(rows, i, slots, slender)
         for b in sorted({round(d, 6) for d in sizes}):
             if len(slots) * (6 * b + 0.5) + 0.5 > 400:
                 continue
@@ -220,9 +298,9 @@ def _banks(subject, i):
                 )
 
 
-def _menu(subject, i):
+def _menu(subject, i, pool=None):
     candidates = {}
-    for q in _banks(subject, i):
+    for q in _banks(subject, i) if pool is None else pool:
         route = q.route
         score = -0.006 * abs(route.free - 45 - subject[i + 2])
         if route.free - 45 < subject[i + 2]:
@@ -266,7 +344,10 @@ def _menu(subject, i):
             any(ang[0] == 0.125 for ang in bank.rays.values()),
         )
         buckets[key] = buckets.get(key, 0) + 1
-        if buckets[key] <= ({"rail": 14, "local": 12, "mixed": 10}[bank.mode]):
+        if (
+            buckets[key]
+            <= ({"graduated": 14, "rail": 14, "local": 12, "mixed": 10}[bank.mode])
+        ):
             yield bank
 
 
@@ -276,12 +357,33 @@ def _layout(bank, i, other, first, goal):
     plain = _place(bank, i, margins, other.clear, first)
     if not plain:
         return
-    yield plain, None
+    yield plain, None, False
     span = plain[0]
     diff = span - goal
     if diff < 6:
         return
     guards = [max(a, b) for a, b in zip(other.clear, margins)]
+    if not first and bank.route.wings and other.mode != "local":
+        lo, hi = map(ceil, guards)
+        half = max(o.guard for o in bank.route.wings)
+        needed = sum(2 * o.guard + 0.5 for o in bank.route.wings) - 0.5
+        a = floor(min(diff / 2, (span - lo - hi - needed - 0.5 * half) / 3))
+        if a >= 2:
+            fit = bank._replace(route=bank.route._replace(free=bank.route.free - 2 * a))
+            bounds = [lo + a + 0.25 * half - 0.5, hi + 0.25 * half - 0.5]
+            placed = _place(fit, i, margins, bounds, first)
+            if placed and set(plain[5]) <= set(placed[5]):
+                # Preserve good transverse roots. Otherwise centre a single
+                # station to balance the exposed runs on either side.
+                mid = round((lo + 3 * a + span - hi) / 2, 4)
+                targets = {r[0]: r[2] for o in bank.route.wings for r in o.group}
+                center = len(bank.route.wings) == 1 and all(
+                    abs((mid - 2 * a) / placed[0] - targets[n]) <= 0.08
+                    for n in placed[5]
+                )
+                for p in placed[1]:
+                    p["at"] = mid if center else round(p["at"] + 2 * a, 5)
+                yield placed, [i, lo + 1.5 * a, 3 * a, a], True
     gap = span - sum(guards) - sum(2 * o.guard + 0.5 for o in bank.route.wings) - 3
     top = floor(min(gap / 3, diff / 2))
     # An entire bank moves by 2a. The first and last landing are distinct
@@ -301,12 +403,137 @@ def _layout(bank, i, other, first, goal):
             if not edge:
                 for p in placed[1]:
                     p["at"] = round(p["at"] + 2 * a, 5)
-            yield placed, [i, round(center, 6), 3 * a, a]
+            yield placed, [i, round(center, 6), 3 * a, a], False
             break
 
 
-def _pairs(subject, groups):
-    banks = [list(_menu(subject, i)) for i in (0, 1)]
+def _exposure(bank):
+    """Predict the *risk* of a heavy stop, never a certificate of thinness."""
+    folded = {n: o.root / o.w for o in bank.route.wings for n, *_ in o.group}
+    narrow = [folded[n] for n, angles in bank.rays.items() if angles[0] <= 0.125]
+    # A long longitudinal accordion crosses the second pass. An extra
+    # transverse fold can reflect the entire stack onto a loaded station.
+    full = any(o.w > 7 * o.root for o in bank.route.wings)
+    thick = any(
+        len(angles) > 3 or (angles[0] <= 0.125 and folded[n] < 0.71)
+        for n, angles in bank.rays.items()
+    )
+    return full, thick, any(0.71 <= a < 1 for a in narrow)
+
+
+def _spread(subject, i, pool, cross):
+    """Store spare length in separate transverse folds during the second pass.
+
+    Each extra station consumes twice its strip width on the original sheet.
+    Both ends are real tabs. They are turned inside before raising branches,
+    and left out of the semantic inventory only after the packet check.
+    """
+    rows = subject[4]
+    if not any(s in AXES[i] and l >= 4 * w for _, s, _, w, l in rows):
+        return
+    target = subject[2:4]
+    short = {n for n, _, _, w, l in rows if l < 2 * w}
+    alternatives = []
+    candidates = list(cross)
+    # In addition to the coarse grid, sample the short tips' admissible
+    # width/length interval and the depth which uses the body surplus.
+    sides = AXES[1 - i]
+    slots = next(alignments(rows, sides))
+    if len(slots) == 1:
+        active = [any(r[1] == k for r in slots[0]) for k in sides]
+        depths = {max(0.75 * l, 0.375 * w) for _, _, _, w, l in slots[0]}
+        for q in pool:
+            if q.mode != "graduated" or q.rays:
+                continue
+            spare = 400 - sum(q.route.margins) - target[1 - i]
+            for count in (2, 3):
+                depths.add(round(0.03 * floor(spare / (4 * count * 0.03)), 6))
+        for d in sorted(depths):
+            if 6 <= d <= 45:
+                candidates.append(
+                    _fans(
+                        slots,
+                        1 - i,
+                        d,
+                        tuple(d * t for t in active),
+                        1,
+                        {1: list(_tapers(d, 1))},
+                    )
+                )
+    for t in candidates:
+        base = t.route.wings
+        if not 1 <= len(base) <= 2 or t.mode != "local":
+            continue
+        o = base[0]
+        if any(d and d != o.w / 2 for d in t.route.margins):
+            continue
+        for count in range(len(base) + 1, 4):
+            free = 400 - 2 * o.w * count
+            if free < 0.75 * target[1 - i]:
+                continue
+            for positions in combinations(range(count), len(base)):
+                assigned = dict(zip(positions, base))
+                wings = [assigned.get(k, o._replace(group=())) for k in range(count)]
+                alternatives.append(
+                    t._replace(
+                        route=t.route._replace(free=free, wings=wings), mode="spread"
+                    )
+                )
+    if not alternatives:
+        return
+    cache = {}
+    for q in pool:
+        if (
+            q.mode not in ("rail", "graduated")
+            or q.rays
+            or q.route.free < 0.75 * target[i]
+        ):
+            continue
+        if not any(
+            n in q.ends
+            and q.ends[n] >= 4 * q.widths[n]
+            and l >= 4 * w
+            and abs(q.ends[n] / l - 1) <= 0.25
+            and abs(q.widths[n] / w - 1) <= 0.25
+            for n, _, _, w, l in rows
+        ):
+            continue
+        stations = {}
+        for j, t in enumerate(alternatives):
+            span = q.route.free - sum(t.route.margins)
+            other = t.route.free - sum(q.route.margins)
+            fit = overlap(target, [span, other] if i == 0 else [other, span])
+            if fit < 0.75:
+                continue
+            key = t.route.margins, t.clear
+            if key not in stations:
+                stations[key] = _place(q, i, *key, True)
+            p = stations[key]
+            if not p or not p[7]:
+                continue
+            key = j, q.route.margins
+            if key not in cache:
+                cache[key] = _place(t, 1 - i, q.route.margins, q.clear, False)
+            w = cache[key]
+            if not w:
+                continue
+            hits = p[5] + w[5]
+            if not any(
+                n in short and bank.ends[n] < 2 * bank.widths[n]
+                for bank in (q, t)
+                for n in bank.ends
+                if n in hits
+            ):
+                continue
+            x, y = (p, w) if i == 0 else (w, p)
+            score = len(hits) + 2.1 * len(p[7]) + fit * 2 + 0.2 * (p[4] + w[4])
+            yield score, i, (q, t) if i == 0 else (t, q), x, y, None, False
+
+
+def _pairs(subject, groups, banks=None):
+    if banks is None:
+        banks = [list(_menu(subject, i)) for i in (0, 1)]
+    risks = {id(q): _exposure(q) for axis in banks for q in axis}
     cache = {}
     short = {n for n, _, _, w, l in subject[4] if l < 2 * w}
     for (j, a), (k, b) in product(*map(enumerate, banks)):
@@ -321,7 +548,14 @@ def _pairs(subject, groups):
                 continue
             choices = []
             for i, t, q, other in ((0, j, a, b), (1, k, b, a)):
-                key = i, t, other.route.margins, other.clear, first
+                key = (
+                    i,
+                    t,
+                    other.route.margins,
+                    other.clear,
+                    other.mode == "local",
+                    first,
+                )
                 if key not in cache:
                     cache[key] = list(_layout(q, i, other, i == first, subject[2 + i]))
                 if not cache[key]:
@@ -329,15 +563,25 @@ def _pairs(subject, groups):
                 choices.append(cache[key])
             if len(choices) < 2:
                 continue
-            for (x, u), (y, v) in product(*choices):
+            full, thick, open_lip = risks[id((a, b)[first])]
+            valid_short = {
+                k
+                for q in (a, b)
+                for k in short
+                if k in q.ends and q.ends[k] < 2 * q.widths[k]
+            }
+            for (x, u, buffered_x), (y, v, buffered_y) in product(*choices):
                 if u and v:
                     continue
                 hits = x[5] + y[5]
                 four = x[7] + y[7]
-                pair = bool(four and short.intersection(hits))
+                pair = bool(four and valid_short.intersection(hits))
                 fit = overlap(subject[2:4], [x[0], y[0]])
                 rail = u or v
-                thick = bool(rail and (x if v else y)[3])
+                guarded = buffered_x or buffered_y
+                crossing = bool(rail and full)
+                ready = pair and fit >= 0.75 and not thick
+                compact = ready and not crossing
                 reward = sum(set(g["tips"]).issubset(hits) for g in groups)
                 rank = (
                     len(hits)
@@ -349,23 +593,20 @@ def _pairs(subject, groups):
                     + 0.25 * reward
                     + 0.2 * (x[4] + y[4])
                     - 0.22 * bool(rail)
-                    - 0.36 * thick
-                    - 0.55 * (thick and rail[1] > ((x, y)[rail[0]][0] / 2 + rail[3]))
-                    + 1.30
-                    * any(
-                        o.root == round(o.w * OPEN_LIP, 7)
-                        and any(t[0] in four for t in o.group)
-                        for q in (a, b)
-                        for o in q.route.wings
-                    )
-                    - 0.25 * sum(len(r) > 3 for q in (a, b) for r in q.rays.values())
+                    + 0.57 * (open_lip and bool(four))
+                    + 0.64 * len(four)
+                    + 1.75 * ready
+                    + 1.16 * compact
+                    + 0.45 * (guarded and pair)
+                    - 0.35 * crossing
+                    - 0.40 * thick
                     - 0.11 * (bool(x[2]) + bool(y[2]))
                 )
-                yield rank, first, (a, b), x, y, rail
+                yield rank, first, (a, b), x, y, rail, guarded
 
 
 def _item(pair):
-    _, first, (a, b), x, y, rail = pair
+    _, first, (a, b), x, y, rail, guarded = pair
     rays = {**a.rays, **b.rays}
     spec = {"parts": x[1] + y[1]}
     if rays:
@@ -379,7 +620,7 @@ def _item(pair):
         "rails": [rail] if rail else [],
         "depths": [a.route.margins, b.route.margins],
         "clearance": [a.clear, b.clear],
-        "priority": "landing" if rail else "joint",
+        "priority": "buffered" if guarded else "landing" if rail else "joint",
         "method": "joint",
         "banks": [a.mode, b.mode],
         "forecast": len(x[5] + y[5]),
@@ -435,14 +676,20 @@ def propose(subject, thin=None, *, insets=True, groups=()):
         yield from fallback
         return
     carrier = nested_carrier(subject, groups)
-    if carrier:
-        yield carrier
+    pools = [list(_banks(subject, i)) for i in (0, 1)]
+    menus = [list(_menu(subject, i, pools[i])) for i in (0, 1)]
+    spread = max(
+        (c for i in (0, 1) for c in _spread(subject, i, pools[i], menus[1 - i])),
+        key=lambda c: c[0],
+        default=None,
+    )
     winners = {}
-    for candidate in _pairs(subject, groups):
-        score, _, banks, x, y, rail = candidate
+    for candidate in _pairs(subject, groups, menus):
+        score, _, banks, x, y, rail, guarded = candidate
         key = (
             tuple(q.mode for q in banks),
             bool(rail),
+            guarded,
             tuple(x[7] + y[7]),
             bool(x[2] or y[2]),
         )
@@ -460,9 +707,43 @@ def propose(subject, thin=None, *, insets=True, groups=()):
             [item.get(k, {}) for k in ("spec", "first", "insets", "tuck", "rails")]
         )
 
-    if carrier:
-        seen.add(identity(carrier))
-    while ranked:
+    sets = [set(g["tips"]) for g in groups]
+    nested = any(a < b for a in sets for b in sets)
+    kept = 0
+    seen_long = False
+    # Reserve a distinct geometry when a deep longitudinal pleat would
+    # otherwise be refolded, or the first layout loses a long attachment.
+    if spread and (
+        not ranked
+        or (ranked[0][5] and _exposure(ranked[0][2][ranked[0][1]])[0])
+        or len(spread[3][7] + spread[4][7]) > len(ranked[0][3][7] + ranked[0][4][7])
+        or overlap(subject[2:4], [ranked[0][3][0], ranked[0][4][0]]) < 0.75
+    ):
+        item = _item(spread)
+        seen.add(identity(item))
+        yield dict(item, priority="spread")
+        kept += 1
+        seen_long = True
+        spread = None
+    while ranked or spread:
+        if spread and (kept >= 1 or not ranked):
+            item = _item(spread)
+            seen.add(identity(item))
+            yield dict(item, priority="spread")
+            kept += 1
+            seen_long = True
+            spread = None
+            if not ranked:
+                break
+        if (
+            carrier
+            and kept >= 2
+            and (not seen_long or carrier["method"].startswith("opposing-corner"))
+        ):
+            if identity(carrier) not in seen:
+                seen.add(identity(carrier))
+                yield carrier
+            carrier = None
 
         def priority(c):
             return (
@@ -478,12 +759,19 @@ def propose(subject, thin=None, *, insets=True, groups=()):
         key = identity(item)
         if key in seen:
             continue
+        kept += 1
+        seen_long |= bool(item["long_shapes"])
+        if candidate[-1] and nested:
+            item["shoulders"] = reserve_depth(groups)
         mode = item["banks"][item["first"]]
         z = bool(item["rails"])
         modes[mode] = modes.get(mode, 0) + 1
         landings[z] = landings.get(z, 0) + 1
         seen.add(key)
         yield item
+    if carrier and identity(carrier) not in seen:
+        seen.add(identity(carrier))
+        yield carrier
     for item in fallback:
         key = identity(item)
         if key not in seen:
@@ -503,7 +791,7 @@ def select(case, seconds=None):
         light = peak <= 51 and tip <= 17
         quality = (
             len(case["subject"][4]) * r["parts"]
-            + four
+            + 1.55 * four
             + 0.08 * short
             + 1.48 * mixed
             + 1.8 * r["iou"]
@@ -515,7 +803,17 @@ def select(case, seconds=None):
             - 0.009 * peak
             - 0.032 * tip
         )
-        return len(r["completed_groups"]), quality
+        # Never discard a complete, replayed alternative in favour of
+        # the sum of unrelated gains on a design missing a hard condition.
+        complete = (
+            light
+            and mixed
+            and arch
+            and fit >= 0.75
+            and len(r["completed_groups"])
+            == len(case.get("requested_groups", r["completed_groups"]))
+        )
+        return len(r["completed_groups"]), complete, quality
 
     return max(
         (

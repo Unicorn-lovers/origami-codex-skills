@@ -165,3 +165,97 @@ class ReturnedRays(unittest.TestCase):
         self.assertLess(retry["body"][0], 300)
         self.assertEqual(row["spec"]["parts"][0]["at"], 76)
         self.assertIsNone(revise(case, dict(b, shoulders=retry["shoulders"])))
+
+    def test_spare_returns_are_real_tabs_and_rates_are_compatible(self):
+        from joint_plan import propose
+        from limb_plan import requests
+        from sheet_plan import overlap
+
+        rows = [
+            ["outer", "T", 0.19, 24, 21],
+            ["stem", "T", 0.51, 7, 30],
+            ["leaf", "T", 0.78, 29, 24],
+            ["root", "B", 0.24, 10, 24],
+            ["fork", "B", 0.56, 12, 19],
+            ["bud", "B", 0.81, 9, 17],
+            ["side", "R", 0.49, 19, 17],
+        ]
+        groups = requests(
+            {
+                "branches": [
+                    ["outer", "stem", "leaf"],
+                    ["root", "fork", "bud"],
+                    ["fork", "bud"],
+                ]
+            }
+        )
+        transpose = {"T": "L", "B": "R", "R": "B"}
+        rotated = [[n, transpose[s], t, w, l] for n, s, t, w, l in rows]
+        for axis, (dims, tips) in enumerate(
+            [([220, 158], rows), ([158, 220], rotated)]
+        ):
+            target = ["study", "offset", *dims, tips]
+            item = next(propose(target, groups=groups))
+            self.assertEqual(item["first"], axis)
+            self.assertIn("stem", item["long_shapes"])
+            self.assertGreaterEqual(overlap(dims, item["body"]), 0.75)
+            self.assertFalse(item["rails"])
+            auxiliary = {n for n, k in item["tuck"].items() if not k}
+            parts = item["spec"]["parts"]
+            self.assertTrue(auxiliary)
+            self.assertEqual(auxiliary, {p["id"] for p in parts} - {r[0] for r in rows})
+            graph, meta = pattern(item["spec"], item["insets"])
+            self.assertEqual(set(meta["parts"]), {p["id"] for p in parts})
+            np.testing.assert_allclose(item["body"], meta["body"])
+            self.assertGreater(
+                len(
+                    {
+                        p["width"]
+                        for p in parts
+                        if p["length"] == item["depths"][axis][0]
+                    }
+                ),
+                1,
+            )
+            self.assertEqual(*item["depths"][axis])
+            self.assertLessEqual(np.abs(graph["vertices_coords"]).max(), 200)
+
+    def test_a_single_excess_layer_blocks_joint_preference(self):
+        from joint_plan import select
+
+        goal = [
+            "test",
+            "mixed",
+            160,
+            160,
+            [
+                ["a", "L", 0.35, 5, 24],
+                ["b", "R", 0.40, 18, 20],
+                ["c", "L", 0.66, 10, 14],
+            ],
+        ]
+        row = {
+            "status": "verified",
+            "body": [160, 160],
+            "parts": 2 / 3,
+            "iou": 0.79,
+            "completed_groups": [["a", "c"]],
+            "retained_four": ["a"],
+            "retained_short": ["b"],
+            "layer_budget": {"peak": 51, "thin_peak": 17},
+            "intermediate_peak": 51,
+            "spine": [{}],
+            "finished_s": 10,
+        }
+        case = {
+            "subject": goal,
+            "requested_groups": row["completed_groups"],
+            "trials": [
+                dict(row, parts=1, iou=0.98, intermediate_peak=52, finished_s=6),
+                row,
+            ],
+        }
+        self.assertEqual(select(case), 1)
+        self.assertEqual(select(case, seconds=7), 0)
+        case["trials"][0]["intermediate_peak"] = 51
+        self.assertEqual(select(case), 0)
