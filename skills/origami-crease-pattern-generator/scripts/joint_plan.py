@@ -388,6 +388,45 @@ def _item(pair):
     }
 
 
+def nested_carrier(subject, groups):
+    """Keep one deep, uninterrupted strip under a compound branch.
+
+    A compact landing can sever the material path to the inner hinge.
+    Reserve the opposite-depth or corner construction and only sharpen
+    independent transverse tips whose width would otherwise be excessive.
+    """
+    from edge_return import proposals
+    from narrow_flap import tangent
+
+    sets = [set(g["tips"]) for g in groups]
+    if not any(a < b for a in sets for b in sets):
+        return None
+    plan = next(proposals(subject, groups), None)
+    if not plan:
+        return None
+    targets = {k: (t, w, l) for k, _, t, w, l in subject[4]}
+    rays = {}
+    for part in plan["spec"]["parts"]:
+        name = part["id"]
+        axis = tangent(part["side"])
+        if axis == plan["first"] or name not in targets or name in plan["tuck"]:
+            continue
+        at, width, length = targets[name]
+        d = part["length"]
+        if (
+            part["width"] == 2 * d
+            and d % 0.75 == 0
+            and abs(part["at"] / plan["body"][axis] - at) <= 0.08
+            and abs(d / length - 1) <= 0.25
+            and abs(d / width - 1) <= 0.25 < abs(2 * d / width - 1)
+        ):
+            rays[name] = [0.5]
+    if rays:
+        plan["spec"]["spokes"] = rays
+        plan["forecast"] += len(rays)
+    return dict(plan, priority="carrier")
+
+
 def propose(subject, thin=None, *, insets=True, groups=()):
     from delta_plan import propose as previous
 
@@ -395,6 +434,9 @@ def propose(subject, thin=None, *, insets=True, groups=()):
     if not insets:
         yield from fallback
         return
+    carrier = nested_carrier(subject, groups)
+    if carrier:
+        yield carrier
     winners = {}
     for candidate in _pairs(subject, groups):
         score, _, banks, x, y, rail = candidate
@@ -418,6 +460,8 @@ def propose(subject, thin=None, *, insets=True, groups=()):
             [item.get(k, {}) for k in ("spec", "first", "insets", "tuck", "rails")]
         )
 
+    if carrier:
+        seen.add(identity(carrier))
     while ranked:
 
         def priority(c):

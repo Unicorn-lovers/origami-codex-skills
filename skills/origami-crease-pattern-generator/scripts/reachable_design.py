@@ -409,6 +409,19 @@ def assembly(path, b, r, *, relocate=False, joint=False):
             if relocate and not b.get("shoulders"):
                 from delta_plan import shoulders
 
+                sets = [set(g["tips"]) for g in req]
+                if joint and any(child < parent for child in sets for parent in sets):
+                    # Reserve the inner hinge on the actual moving panel,
+                    # recomputing the available gap for each arch axis.
+                    yield [
+                        dict(
+                            g,
+                            clearance_fraction=0.95
+                            if any(t < ids for t in sets)
+                            else 0.8,
+                        )
+                        for g, ids in zip(req, sets, strict=True)
+                    ]
                 yield from shoulders(req, r["projected"], r["body"], targets)
             for count in range(len(req) - 1, 0, -1):
                 yield from combinations(req, count)

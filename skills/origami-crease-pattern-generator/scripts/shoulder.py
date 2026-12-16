@@ -23,7 +23,7 @@ def blade(row):
     return LineString([row["offset"] * n + s * SIZE * tangent for s in (-4, 4)])
 
 
-def _cut(body, selected, fixed, depth, nested):
+def _cut(body, selected, fixed, depth, nested, fraction=None):
     # The nearest points of disjoint convex hulls define a maximum-margin
     # separating normal. A middle group with occupied neighbours may have
     # no such line; a crease ending inside the sheet would need other folds.
@@ -34,7 +34,7 @@ def _cut(body, selected, fixed, depth, nested):
     require(gap > 2 * EPS, "no straight shoulder clears the other roots and tips")
     n = (np.array(p.coords[0]) - q.coords[0]) / gap
     if depth is None:
-        depth = gap * (0.8 if nested else 0.45)
+        depth = gap * (fraction if fraction is not None else (0.8 if nested else 0.45))
     require(
         type(depth) in (float, int) and EPS < depth < gap - EPS,
         "shoulder depth crosses an attachment",
@@ -103,7 +103,12 @@ def plan(anchors, parts, requests, profile, spine=()):
         for _, _, _, line in spine:
             fixed.extend(body.intersection(line).coords)
         row, moving, idle = _cut(
-            body, selected, fixed, req.get("depth"), any(g < tips for g, _ in groups)
+            body,
+            selected,
+            fixed,
+            req.get("depth"),
+            any(g < tips for g, _ in groups),
+            req.get("clearance_fraction"),
         )
         row.update(
             id=req["id"], tips=req["tips"], degrees=req["degrees"], parent=parent

@@ -40,6 +40,36 @@ class Shoulder(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "depth"):
             plan(body, parts, [{**group("arm", "ab"), "depth": 60}], profile)
 
+    def test_nested_hinges_reserve_real_clearance(self):
+        anchors = [(0, 0), (140, 0), (0, 100), (140, 100)]
+        parts = {
+            k: {"roots": [[x - 5, 0], [x + 5, 0]], "end": [[x, -11]] * 2}
+            for k, x in zip("abc", [24, 65, 110], strict=True)
+        }
+        groups = [
+            {
+                "id": "all",
+                "tips": list("abc"),
+                "degrees": 22,
+                "clearance_fraction": 0.95,
+            },
+            {
+                "id": "pair",
+                "tips": list("ab"),
+                "degrees": -18,
+                "clearance_fraction": 0.8,
+            },
+        ]
+        profile = {k: [[0, 10]] for k in parts}
+        child, parent = plan(anchors, parts, groups, profile)
+        self.assertEqual(child["parent"], parent["id"])
+        self.assertAlmostEqual(parent["depth"], 0.95 * parent["clearance"])
+        self.assertAlmostEqual(child["depth"], 0.8 * child["clearance"])
+        self.assertLess(child["depth"], parent["depth"])
+        groups[1]["clearance_fraction"] = 1
+        with self.assertRaisesRegex(ValueError, "depth"):
+            plan(anchors, parts, groups, profile)
+
     def test_stacked_but_disconnected_stems_are_insufficient(self):
         adjacency = {1: {0, 3}, 2: {0, 4}}
         with self.assertRaisesRegex(ValueError, "continuous strip"):
