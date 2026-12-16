@@ -1,6 +1,7 @@
 """Fold a field of coupled boundary fans on the actual material, one axis at a time."""
 
 import hashlib
+import json
 import math
 from collections import defaultdict
 from pathlib import Path
@@ -248,6 +249,7 @@ def configure(spec, folder, source, *, first=0, timeout=12):
     initial = solve(source, folder, "initial", graph, timeout=timeout, fine=True)
     f = initial["fold"]
     above, marks, parity = order(initial, seq)
+    initial_marks = marks
     fixed = Graph()
     for (a, b), m in zip(f["EV"], marks):
         fixed.add(clean(f["V"][a]), clean(f["V"][b]), m)
@@ -288,9 +290,7 @@ def configure(spec, folder, source, *, first=0, timeout=12):
         layers=layers,
         **verify_shape(f, meta, spec["parts"]),
         order_errors=len(above - actual),
-        changed=sum(
-            x != y for x, y in zip(initial["fold"]["EA"], order(initial, seq)[1])
-        ),
+        changed=sum(x != y for x, y in zip(initial["fold"]["EA"], initial_marks)),
         physical="unknown",
         motion="unknown",
     )
@@ -308,6 +308,20 @@ def configure(spec, folder, source, *, first=0, timeout=12):
     return report
 
 
+def _boundaries(polys):
+    # Adjacent faces and closed stacks repeat the very same segments.
+    # Node each undirected edge once, retaining every original vertex.
+    # Only the subdivision uses this set. Count and audit all faces below.
+    rings = sh.get_parts(sh.boundary(polys))
+    points, ring = sh.get_coordinates(rings, return_index=True)
+    start = np.flatnonzero(ring[1:] == ring[:-1])
+    vertices, ids = np.unique(points, axis=0, return_inverse=True)
+    edges = ids.reshape(-1)[start[:, None] + [0, 1]]
+    edges.sort(axis=1)
+    unique = np.unique(edges, axis=0)
+    return sh.union_all(sh.linestrings(vertices[unique]))
+
+
 def handling(points, faces, original, moving=None):
     """Estimate flat stack loads and a projected purchase on an exposed packet.
 
@@ -317,7 +331,7 @@ def handling(points, faces, original, moving=None):
     from fan_finish import panels
 
     polys = sh.set_precision(panels(points[:, :2], faces), 1e-7)
-    boundaries = sh.union_all(sh.boundary(polys))
+    boundaries = _boundaries(polys)
     cells = sh.get_parts(sh.polygonize(sh.get_parts(boundaries)))
     cells = cells[sh.area(cells) > 1e-5]
     # At a collinear spoke junction the GEOS scan line can land on a
@@ -519,24 +533,29 @@ def replay(folder, base_dir, first=0, samples=12):
         np.max(abs(np.linalg.norm(history[:, a] - history[:, b], axis=2) - target))
     )
     require(error < 1e-6, "material seam or length changed")
-    save(
-        folder / "path.fold",
-        {
-            "frame_classes": ["creasePattern"],
-            "vertices_coords": (original - origin[:2]).tolist(),
-            "edges_vertices": model["edges_vertices"],
-            "faces_vertices": faces,
-            "edges_assignment": model["edges_assignment"],
-            "file_frames": [
-                {
-                    "frame_classes": ["foldedForm"],
-                    "frame_inherit": True,
-                    "frame_parent": 0,
-                    "vertices_coords": v.tolist(),
-                }
-                for v in frames
-            ],
-        },
+    # Compact JSON keeps every sample and its full floating-point precision.
+    trajectory = {
+        "frame_classes": ["creasePattern"],
+        "vertices_coords": (original - origin[:2]).tolist(),
+        "edges_vertices": model["edges_vertices"],
+        "faces_vertices": faces,
+        "edges_assignment": model["edges_assignment"],
+        "file_frames": [
+            {
+                "frame_classes": ["foldedForm"],
+                "frame_inherit": True,
+                "frame_parent": 0,
+                "vertices_coords": v.tolist(),
+            }
+            for v in frames
+        ],
+    }
+    (folder / "path.fold").write_text(
+        json.dumps(
+            trajectory, ensure_ascii=False, allow_nan=False, separators=(",", ":")
+        )
+        + "\n",
+        encoding="utf-8",
     )
     proof = {
         "cp_sha256": digest,

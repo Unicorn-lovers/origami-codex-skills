@@ -37,6 +37,10 @@ def _tapers(b, turned):
     yield 2 * lip, ()
     for rays in (
         [0.5],
+        [0.6],
+        [2 / 3],
+        [0.75],
+        [0.4],
         [0.375],
         [1 / 3],
         RAYS[2],
@@ -104,6 +108,7 @@ def _fans(slots, axis, b, dims, fold, options):
                     )
                     risk = (
                         0.055 * len(angles)
+                        + (0.13 * (turned / angles[0] - 1) if angles and not fit else 0)
                         + 0.13 * (y < z)
                         + 0.36 * (turned != fold and l >= 4 * w)
                     )
@@ -298,9 +303,36 @@ def _banks(subject, i):
                 )
 
 
+def _off_grid(q, i):
+    """Can a hidden end return through its reflected rails on the CP grid?"""
+    for o in q.route.wings:
+        b = o.w / 2
+        for side, d in zip(AXES[i], q.route.margins):
+            if not d or d == b or o.root == o.w or any(r[1] == side for r in o.group):
+                continue
+            # With a hidden end the base crease intersects every inverse
+            # rail. Reflection of the offset involves d²+b², even if the
+            # two outer intersections both happen to terminate.
+            for k in range(1, 33, 2):
+                z = b - o.root * k / 2
+                if z <= 1e-8:
+                    break
+                if any(
+                    abs(v - round(v, 7)) > 1e-8
+                    for v in (
+                        z * (d * d - b * b) / (d * d + b * b),
+                        z * 2 * b * d / (d * d + b * b),
+                    )
+                ):
+                    return True
+    return False
+
+
 def _menu(subject, i, pool=None):
     candidates = {}
     for q in _banks(subject, i) if pool is None else pool:
+        if _off_grid(q, i):
+            continue
         route = q.route
         score = -0.006 * abs(route.free - 45 - subject[i + 2])
         if route.free - 45 < subject[i + 2]:
@@ -485,6 +517,7 @@ def _spread(subject, i, pool, cross):
     for q in pool:
         if (
             q.mode not in ("rail", "graduated")
+            or _off_grid(q, i)
             or q.rays
             or q.route.free < 0.75 * target[i]
         ):
@@ -530,13 +563,27 @@ def _spread(subject, i, pool, cross):
             yield score, i, (q, t) if i == 0 else (t, q), x, y, None, False
 
 
-def _pairs(subject, groups, banks=None):
+def _pairs(subject, groups, banks=None, *, focus=False):
     if banks is None:
         banks = [list(_menu(subject, i)) for i in (0, 1)]
     risks = {id(q): _exposure(q) for axis in banks for q in axis}
+    viable = set()
+    if focus:
+        for axis in banks:
+            for q in axis:
+                if any(
+                    l >= 4 * w
+                    and n in q.ends
+                    and q.ends[n] >= 4 * q.widths[n]
+                    and max(abs(q.widths[n] / w - 1), abs(q.ends[n] / l - 1)) <= 0.25
+                    for n, _, _, w, l in subject[4]
+                ):
+                    viable.add(id(q))
     cache = {}
     short = {n for n, _, _, w, l in subject[4] if l < 2 * w}
     for (j, a), (k, b) in product(*map(enumerate, banks)):
+        if focus and id(a) not in viable and id(b) not in viable:
+            continue
         if a.mode != "local" and b.mode != "local":
             continue
         if sum(a.clear) >= b.route.free - sum(a.route.margins) or sum(
@@ -579,21 +626,21 @@ def _pairs(subject, groups, banks=None):
                 fit = overlap(subject[2:4], [x[0], y[0]])
                 rail = u or v
                 guarded = buffered_x or buffered_y
-                crossing = bool(rail and full)
+                crossing = bool(rail and full and rail[0] != first)
                 ready = pair and fit >= 0.75 and not thick
                 compact = ready and not crossing
                 reward = sum(set(g["tips"]).issubset(hits) for g in groups)
                 rank = (
                     len(hits)
                     + 0.25 * len(x[6] + y[6])
-                    + 0.91 * len(four)
+                    + 1.25 * len(four)
                     + 0.94 * pair
-                    + 5 * fit
+                    + 6.5 * fit
                     + 0.85 * (fit >= 0.75)
                     + 0.25 * reward
                     + 0.2 * (x[4] + y[4])
                     - 0.22 * bool(rail)
-                    + 0.57 * (open_lip and bool(four))
+                    + 0.28 * (open_lip and bool(four))
                     + 0.64 * len(four)
                     + 1.75 * ready
                     + 1.16 * compact
@@ -668,6 +715,204 @@ def nested_carrier(subject, groups):
     return dict(plan, priority="carrier")
 
 
+def _transverse(subject, i, banks):
+    """Leave a short return behind the roots when the long bank is crowded."""
+    sides = AXES[i]
+    rows = subject[4]
+    if not any(s not in sides and l >= 4 * w for _, s, _, w, l in rows):
+        return
+    seen = {
+        (
+            q.route.margins,
+            tuple((k, tuple(v)) for k, v in sorted(q.rays.items())),
+            tuple(tuple(p[0] for p in o.group) for o in q.route.wings),
+        )
+        for q in banks
+        if q.mode == "local"
+    }
+    for slots in _pairings(rows, sides):
+        if not slots:
+            continue
+        groups = tuple(tuple(p[0] for p in g) for g in slots)
+        active = [int(any(s == c for _, s, *_ in rows)) for c in sides]
+        # Slopes 1/2 and 2/5 need 2d/(1+s) to terminate. Their
+        # middle intersections use denominators three and seven.
+        for d, slope in [(k * 1.5, 0.5) for k in range(8, 20)] + [
+            (round(k * 0.7, 2), 0.4) for k in range(17, 34)
+        ]:
+            dims = tuple(d * a for a in active)
+            opt = {1: [a for a in _tapers(d, 1) if not a[1] or a[1][0] >= slope]}
+            q = _fans(slots, i, d, dims, 1, opt)
+            if not any(
+                max(abs(q.ends[n] / l - 1), abs(q.widths[n] / w - 1)) <= 0.25
+                for n, s, _, w, l in rows
+                if s in sides
+            ):
+                continue
+            key = dims, tuple((k, tuple(v)) for k, v in sorted(q.rays.items())), groups
+            if key not in seen:
+                seen.add(key)
+                yield q
+
+
+def _shortlist(subject, groups, menus):
+    """Bound the first search by possible reach before solving each layout."""
+    if any(l >= 4 * w for _, _, _, w, l in subject[4]):
+        n = 0
+        for item in _pairs(subject, groups, menus, focus=True):
+            if item[3][7] or item[4][7]:
+                n += 1
+                yield item
+        if n >= 3:
+            return
+    yield from _pairs(subject, groups, menus)
+
+
+def competing_ends(rows, groups):
+    """Two independent straight hinges cannot take the same body corner.
+
+    When only an end run of a side moves, the sign of its separating
+    line at the excluded neighbour forces the corner into that run.
+    """
+    owners = {}
+    for side in "TBLR":
+        order = [p[0] for p in sorted(rows, key=lambda r: r[2]) if p[1] == side]
+        for g in groups:
+            ids = set(g["tips"])
+            count = len(ids)
+            if count >= len(order):
+                continue
+            for end, run in enumerate((order[:count], order[-count:])):
+                if ids != set(run):
+                    continue
+                k = {"T": end, "B": 2 + end, "L": 2 * end, "R": 2 * end + 1}[side]
+                owners.setdefault(k, {})[side] = ids
+    return next(((k, p) for k, p in owners.items() if len(p) == 2), None)
+
+
+def corner_plans(subject, groups, conflict, pools):
+    """Reserve a diagonal return and the two material paths alongside it."""
+    corner, sides = conflict
+    rows = subject[4]
+    sets = [set(g["tips"]) for g in groups]
+    short = {n for n, _, _, w, l in rows if l < 2 * w}
+    options = []
+    long_required = any(l >= 4 * w for _, _, _, w, l in rows)
+    for i in (0, 1):
+        j = 1 - i
+        end = (corner % 2, corner // 2)
+        edge = AXES[j][end[i]]
+        # Allocate the transverse roots after the long return. Keep
+        # oblique rays short enough to leave both hinge corridors free.
+        slots = next(alignments(rows, AXES[j]))
+        active = [int(any(s == c for _, s, *_ in rows)) for c in AXES[j]]
+        for q in pools[i]:
+            if q.rays or q.mode not in ("rail", "graduated") or _off_grid(q, i):
+                continue
+            if long_required and not any(
+                n in q.ends
+                and l >= 4 * w
+                and q.ends[n] >= 4 * q.widths[n]
+                and max(abs(q.widths[n] / w - 1), abs(q.ends[n] / l - 1)) <= 0.25
+                for n, _, _, w, l in rows
+            ):
+                continue
+            for d in (1.5 * k for k in range(7, 18)):
+                dims = tuple(d * a for a in active)
+                size = [
+                    q.route.free - sum(dims),
+                    400 - 4 * d * len(slots) - sum(q.route.margins),
+                ]
+                if i:
+                    size.reverse()
+                if min(size) <= 0:
+                    continue
+                fit = overlap(subject[2:4], size)
+                if fit < 0.75:
+                    continue
+                rays = [a for a in _tapers(d, 1) if not a[1] or a[1][0] >= 0.5]
+                t = _fans(slots, j, d, dims, 1, {1: rays})
+                a = _place(q, i, dims, t.clear, True)
+                b = _place(t, j, q.route.margins, q.clear, False)
+                if not a or not b or (long_required and not a[7]):
+                    continue
+                # Give an inner hinge a longer run than its parent. The
+                # outermost root must leave the bare corner untouched.
+                last = 0
+                for w in list(reversed(t.route.wings)) if end[j] else t.route.wings:
+                    names = {n for n, *_ in w.group}
+                    station = [p for p in b[1] if p["id"] in names]
+                    old = station[0]["at"]
+                    at = size[j] - old if end[j] else old
+                    if names & sides[edge]:
+                        at = min(
+                            at, max(last + d, (0.23 if not last else 0.40) * size[j])
+                        )
+                        new = round(size[j] - at if end[j] else at, 4)
+                        for p in b[1]:
+                            if p["at"] == old:
+                                p["at"] = new
+                    last = at + d + 0.5
+                pair = (
+                    (0, i, (q, t), a, b, None, False)
+                    if i == 0
+                    else (0, i, (t, q), b, a, None, False)
+                )
+                item = _item(pair)
+                # Compute clearance from the exposed base before any
+                # hidden tabs are tucked. Reject a clipped material root.
+                gap = min(
+                    (p["at"] if not end[k] else size[k] - p["at"])
+                    - (bank.widths.get(p["id"], p["width"]) / 2)
+                    for bank, station, k in ((q, a, i), (t, b, j))
+                    for p in station[1]
+                    if p["side"]
+                    == (("top", "bottom"), ("left", "right"))[k][end[1 - k]]
+                )
+                depth = min(floor(gap - 1), round(0.16 * min(size)))
+                if depth < d:
+                    continue
+                by_id = {p["id"]: p for p in b[1]}
+                hit = set(a[5]) | {
+                    n
+                    for n, s, u, w, l in rows
+                    if n in by_id
+                    and abs(by_id[n]["at"] / size[j] - u) <= 0.08
+                    and max(abs(t.ends[n] / l - 1), abs(t.widths[n] / w - 1)) <= 0.25
+                }
+                if short and not short.intersection(hit):
+                    continue
+                item["double_shapes"] = [k for k in item["double_shapes"] if k in hit]
+                fractions = [
+                    0.55
+                    if any(c < z for c in sets)
+                    else 0.8
+                    if any(z < c for c in sets)
+                    else 0.45
+                    for z in sets
+                ]
+                item.update(
+                    priority="corner",
+                    corner=[corner, depth],
+                    forecast=len(hit),
+                    shoulders=[
+                        dict(g, root_carrier=True, clearance_fraction=fr)
+                        for g, fr in zip(groups, fractions)
+                    ],
+                )
+                score = len(hit) + len(a[7]) * 2 + 5 * fit + 0.04 * depth
+                options.append((score, item))
+    used = set()
+    for _, item in sorted(options, key=lambda p: -p[0]):
+        key = (item["first"], item["depths"][1 - item["first"]])
+        if key in used:
+            continue
+        used.add(key)
+        yield item
+        if len(used) == 2:
+            return
+
+
 def propose(subject, thin=None, *, insets=True, groups=()):
     from delta_plan import propose as previous
 
@@ -678,13 +923,16 @@ def propose(subject, thin=None, *, insets=True, groups=()):
     carrier = nested_carrier(subject, groups)
     pools = [list(_banks(subject, i)) for i in (0, 1)]
     menus = [list(_menu(subject, i, pools[i])) for i in (0, 1)]
+    for i in (0, 1):
+        menus[i].extend(_transverse(subject, i, menus[i]))
     spread = max(
         (c for i in (0, 1) for c in _spread(subject, i, pools[i], menus[1 - i])),
         key=lambda c: c[0],
         default=None,
     )
+    conflict = competing_ends(subject[4], groups)
     winners = {}
-    for candidate in _pairs(subject, groups, menus):
+    for candidate in _shortlist(subject, groups, menus):
         score, _, banks, x, y, rail, guarded = candidate
         key = (
             tuple(q.mode for q in banks),
@@ -704,20 +952,33 @@ def propose(subject, thin=None, *, insets=True, groups=()):
 
     def identity(item):
         return digest(
-            [item.get(k, {}) for k in ("spec", "first", "insets", "tuck", "rails")]
+            [
+                item.get(k, {})
+                for k in ("spec", "first", "insets", "tuck", "rails", "corner")
+            ]
         )
 
     sets = [set(g["tips"]) for g in groups]
     nested = any(a < b for a in sets for b in sets)
     kept = 0
     seen_long = False
+    if conflict is not None:
+        for item in corner_plans(subject, groups, conflict, pools):
+            seen.add(identity(item))
+            yield item
+            kept += 1
+            seen_long |= bool(item["long_shapes"])
     # Reserve a distinct geometry when a deep longitudinal pleat would
     # otherwise be refolded, or the first layout loses a long attachment.
-    if spread and (
-        not ranked
-        or (ranked[0][5] and _exposure(ranked[0][2][ranked[0][1]])[0])
-        or len(spread[3][7] + spread[4][7]) > len(ranked[0][3][7] + ranked[0][4][7])
-        or overlap(subject[2:4], [ranked[0][3][0], ranked[0][4][0]]) < 0.75
+    if (
+        not kept
+        and spread
+        and (
+            not ranked
+            or (ranked[0][5] and _exposure(ranked[0][2][ranked[0][1]])[0])
+            or len(spread[3][7] + spread[4][7]) > len(ranked[0][3][7] + ranked[0][4][7])
+            or overlap(subject[2:4], [ranked[0][3][0], ranked[0][4][0]]) < 0.75
+        )
     ):
         item = _item(spread)
         seen.add(identity(item))
@@ -726,7 +987,7 @@ def propose(subject, thin=None, *, insets=True, groups=()):
         seen_long = True
         spread = None
     while ranked or spread:
-        if spread and (kept >= 1 or not ranked):
+        if spread and (kept >= 2 or not ranked):
             item = _item(spread)
             seen.add(identity(item))
             yield dict(item, priority="spread")
@@ -748,8 +1009,8 @@ def propose(subject, thin=None, *, insets=True, groups=()):
         def priority(c):
             return (
                 c[0]
-                - 1.15 * modes.get(c[2][c[1]].mode, 0)
-                - 0.65 * landings.get(bool(c[5]), 0)
+                - 0.7 * modes.get(c[2][c[1]].mode, 0)
+                - 0.43 * landings.get(bool(c[5]), 0)
             )
 
         candidate = ranked.pop(
@@ -791,10 +1052,10 @@ def select(case, seconds=None):
         light = peak <= 51 and tip <= 17
         quality = (
             len(case["subject"][4]) * r["parts"]
-            + 1.55 * four
+            + 1.9 * four
             + 0.08 * short
             + 1.48 * mixed
-            + 1.8 * r["iou"]
+            + 3.8 * r["iou"]
             + 1.5 * fit
             + 0.57 * arch
             + 0.31 * light

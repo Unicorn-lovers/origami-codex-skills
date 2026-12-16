@@ -7,6 +7,7 @@ from itertools import combinations, product
 from pathlib import Path
 from statistics import mean
 
+from articulate import source_cache
 from compose_parts import layout
 from create_origami import FAILURES, finish
 from creative_design import load, save
@@ -392,6 +393,7 @@ def propose(subject, thin=None, *, paired=False):
                 break
 
 
+@source_cache()
 def assembly(path, b, r, *, relocate=False, joint=False):
     """Keep unachieved groups explicit even if a reduced pose is reachable."""
     from create_origami import aim
@@ -406,6 +408,23 @@ def assembly(path, b, r, *, relocate=False, joint=False):
 
         def alternatives():
             yield req
+            if (
+                joint
+                and not b.get("shoulders")
+                and not any("depth" in g or g.get("root_carrier") for g in req)
+            ):
+                # Previously raised tips follow their own roots, even if
+                # a tip would have crossed the axis while still flat.
+                yield [dict(g, root_carrier=True) for g in req]
+                # For adjacent edges a common carrier may need to reach
+                # the next pleat, even with no parent joint.
+                sets = [set(g["tips"]) for g in req]
+                if not any("clearance_fraction" in g for g in req) and not any(
+                    child < parent for child in sets for parent in sets
+                ):
+                    yield [
+                        dict(g, root_carrier=True, clearance_fraction=0.9) for g in req
+                    ]
             if relocate and not b.get("shoulders"):
                 from delta_plan import shoulders
 
@@ -427,7 +446,9 @@ def assembly(path, b, r, *, relocate=False, joint=False):
             # space available to every later shoulder. Test those layouts
             # with their actual panels inside carry(), even when the
             # unbent greedy placement would reject this ordering.
-            if not (joint and b.get("arch")):
+            if not (
+                joint and (b.get("arch") or r.get("material", {}).get("corner_return"))
+            ):
                 w, h = r["body"]
                 try:
                     shoulder_plan(
@@ -447,6 +468,20 @@ def assembly(path, b, r, *, relocate=False, joint=False):
                     )
                 except FAILURES as exc:
                     attempts.append({"shoulders": chosen, "reason": str(exc)})
+                    if joint and all(
+                        token not in str(exc)
+                        for token in (
+                            "unseparated panels",
+                            "distorted",
+                            "displaced hinge",
+                            "angle",
+                            "mismatch",
+                            "discontinuous",
+                        )
+                    ):
+                        # Smaller angles cannot create room in the flat
+                        # layout or join disjoint pieces of material.
+                        break
                 else:
                     result["previous"] = attempts
                     return result
@@ -466,7 +501,7 @@ def make(item, b, path, source, timeout=12, thin=None, allow=None, *, joint=Fals
     path = Path(path)
     path.mkdir(parents=True)
     save(path / "plan.json", item)
-    extra = item["tuck"] or item["rails"]
+    extra = item["tuck"] or item["rails"] or item.get("corner")
     base = path / "base" if extra else path
     if extra:
         base.mkdir()
@@ -500,6 +535,8 @@ def make(item, b, path, source, timeout=12, thin=None, allow=None, *, joint=Fals
                 item["rails"],
                 timeout,
                 directed="insets" in item,
+                corner=item.get("corner"),
+                synchronize=joint,
             )
         require(
             set(r["projected"]) == {p[0] for p in subject[4]}, "lost requested part"

@@ -149,15 +149,75 @@ def projected_frame(f, meta):
     return dict(f, Vf=[[round(q, 7) for q in p] for p in f["Vf"]])
 
 
+def body_polygon(meta):
+    """The perimeter of the trunk after a diagonal return of a bare corner."""
+    w, h = meta["body"]
+    corner, distance = meta["corner_return"]
+    require(
+        type(corner) is int and 0 <= corner < 4 and 0 < distance < min(w, h) / 2,
+        "invalid corner return",
+    )
+    points = []
+    for k in (0, 1, 3, 2):
+        p = [w * (k % 2), h * (k // 2)]
+        if k != corner:
+            points.append(p)
+        else:
+            for axis in (1, 0) if k in (0, 3) else (0, 1):
+                q = list(p)
+                q[axis] += -distance if p[axis] else distance
+                points.append(clean(q))
+    return points
+
+
+def corner_frame(f, meta):
+    """Recover the body rectangle from the three untouched corners.
+
+    The fourth *material* point must land at the reflected corner. It
+    must not be interpreted as an extremum of the projected rectangle.
+    """
+    from math import copysign
+
+    w, h = meta["body"]
+    corner, distance = meta["corner_return"]
+    body_polygon(meta)
+    table = dict(zip(map(tuple, f["V"]), f["Vf"], strict=True))
+    refs = [table[tuple(p)] for p in meta["anchors"]]
+    lo = corner ^ 3
+    sx, sy = [
+        copysign(1, refs[lo | bit][i] - refs[lo & ~bit][i])
+        for i, bit in enumerate((1, 2))
+    ]
+    x, y = refs[lo]
+    a = x - sx * (lo % 2) * w
+    b = y - sy * (lo // 2) * h
+    for k, (x, y) in enumerate(refs):
+        u, v = w * (k % 2), h * (k // 2)
+        if k == corner:
+            u += -distance if u else distance
+            v += -distance if v else distance
+        require(
+            math.dist((x, y), (a + sx * u, b + sy * v)) < EPS, "corner anchor mismatch"
+        )
+    return a, b, sx, sy
+
+
 def _frame(f, meta, body):
     w, h = body
-    image = align(
-        projected_frame(f, meta), meta["anchors"][:3], [(0, 0), (w, 0), (0, h)]
-    )
+    if meta.get("corner_return"):
+        a, b, sx, sy = corner_frame(f, meta)
+        image = [[round((x - a) * sx, 7), round((y - b) * sy, 7)] for x, y in f["Vf"]]
+    else:
+        image = align(
+            projected_frame(f, meta), meta["anchors"][:3], [(0, 0), (w, 0), (0, h)]
+        )
     vertices = {tuple(clean(p)): v for p, v in zip(f["V"], image, strict=True)}
     require(
         len(vertices) == len(image)
-        and vertices[tuple(clean(meta["anchors"][3]))] == clean(body),
+        and (
+            meta.get("corner_return")
+            or vertices[tuple(clean(meta["anchors"][3]))] == clean(body)
+        ),
         "ambiguous material or body frame",
     )
     if meta.get("spoke_roots"):

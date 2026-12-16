@@ -74,6 +74,7 @@ def _operations(parts, anchors, summary):
             -math.inf,
             math.inf,
             row["degrees"],
+            row.get("root_bounds"),
         )
     arch = summary["arch"]
     spine = _arch(anchors, parts, arch, summary.get("body_panels"))
@@ -95,14 +96,20 @@ def _trace(start, faces, ops, frames, steps):
     width = max(map(len, faces))
     indices = np.array([face + [face[0]] * (width - len(face)) for face in faces])
     xyz = start.copy()
-    for name, axis, s, d, lo, hi, turn in ops:
+    for name, axis, s, d, lo, hi, turn, *bounds in ops:
         # A diagonal shoulder uses an orthonormal basis in the flat plane.
         # Test the entire sweep in this frame, then return to material axes.
         if isinstance(axis, list):
             x, y = axis
             basis = np.array([[x, y], [-y, x]])
             i, t = 0, 1
-            original = start[:, :2] @ basis.T
+            reference = start[:, :2]
+            if bounds and bounds[0] is not None:
+                # Use root ownership for membership only. The displacement
+                # and separation tests below use each actual posed vertex.
+                box = bounds[0]
+                reference = np.clip(reference, box[:2], box[2:])
+            original = reference @ basis.T
             xyz[:, :2] = xyz[:, :2] @ basis.T
         else:
             i, t = axis, 1 - axis
@@ -152,6 +159,11 @@ def _trace(start, faces, ops, frames, steps):
             {
                 "part": name,
                 **({"normal": axis} if isinstance(axis, list) else {"axis_index": i}),
+                **(
+                    {"root_bounds": bounds[0]}
+                    if bounds and bounds[0] is not None
+                    else {}
+                ),
                 "at": d,
                 "degrees_in_axis_z": turn,
                 "moving_faces": np.flatnonzero(move).tolist(),

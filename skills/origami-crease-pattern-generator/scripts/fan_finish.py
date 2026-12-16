@@ -171,12 +171,125 @@ def turns(r, tuck, rails):
     return ops, [w - removed[0], h - removed[1]]
 
 
+def _corner(r, corner):
+    from narrow_flap import body_polygon
+
+    poly = body_polygon(dict(r["material"], corner_return=corner))
+    k, length = corner
+    w, h = r["material"]["body"]
+    x, y = (k % 2) * w, (k // 2) * h
+    line = [p for p in poly if abs(abs(p[0] - x) + abs(p[1] - y) - length) < 1e-6]
+    require(len(line) == 2, "invalid corner axis")
+    # Only a free triangle of the trunk may move. Even hidden tabs are
+    # accounted for here because they have not been tucked at this stop.
+    for p in r["projected"].values():
+        for u, v in p["roots"]:
+            require(abs(u - x) + abs(v - y) > length + 1e-6, "corner crosses a root")
+    return {
+        "kind": "corner",
+        "origin": [x, y],
+        "line": line,
+        "length": length,
+        "normal": [1 if x else -1, 1 if y else -1],
+    }
+
+
+def _turn_corner(xyz, faces, op, frames):
+    # Fold the triangle in the trunk only. All its layers move, the
+    # exterior tips stay flat. Their roots are outside the triangle.
+    n = np.array(op["normal"]) / np.sqrt(2)
+    delta = (xyz[:, :2] - op["origin"]) * op["normal"]
+    dist = (delta.sum(axis=1) + op["length"]) / np.sqrt(2)
+    active = (delta.max(axis=1) <= 1e-6) & (dist > 1e-6)
+    mask = np.array([any(active[f]) for f in faces])
+    ids = sorted({k for j, f in enumerate(faces) if mask[j] for k in f})
+    fixed = {k for j, f in enumerate(faces) if not mask[j] for k in f}
+    seam = sorted(fixed.intersection(ids))
+    require(
+        len(seam) > 1
+        and np.max(abs(dist[seam])) < 1e-6
+        and np.min(dist[ids]) >= -1e-6
+        and np.max(delta[ids]) < 1e-6,
+        "corner seam",
+    )
+    for theta in np.linspace(0, np.pi, 5)[1:]:
+        current = xyz.copy()
+        current[ids, :2] += np.outer(dist[ids] * (np.cos(theta) - 1), n)
+        current[ids, 2] = dist[ids] * np.sin(theta)
+        frames.append(current)
+    current[:, 2] = 0
+    return current, mask
+
+
+def _accordion(xyz, faces, op, frames):
+    """Close two free parallel hinges together, without stacking the far end.
+
+    For angle t strictly between 0 and pi the two outside panels are
+    parallel, at heights 0 and (b-a) sin(t). The open strip interpolates
+    strictly between those heights. Thus no interiors from different
+    regions can meet, even when their planar projections overlap.
+    """
+    axis = op["i"]
+    a, b = op["hinges"]
+    require(a < b and np.max(abs(xyz[:, 2])) < 1e-6, "expected two ordered flat hinges")
+    x = xyz[:, axis]
+    masks = []
+    for line in (a, b):
+        plus = x > line + 1e-6
+        minus = x < line - 1e-6
+        moving = np.array([any(plus[f]) for f in faces])
+        require(
+            not any(moving[j] and any(minus[f]) for j, f in enumerate(faces)),
+            "accordion crosses an uncreased face",
+        )
+        inside = {k for j, f in enumerate(faces) if moving[j] for k in f}
+        outside = {k for j, f in enumerate(faces) if not moving[j] for k in f}
+        seam = sorted(inside & outside)
+        require(
+            len(seam) >= 2 and np.max(abs(x[seam] - line)) < 1e-6,
+            "broken accordion seam",
+        )
+        masks.append(moving)
+    require(
+        masks[1].any() and (masks[0] & ~masks[1]).any() and (~masks[0]).any(),
+        "empty accordion panel",
+    )
+    run = np.clip(x - a, 0, b - a)
+    for theta in np.linspace(0, np.pi, 5)[1:]:
+        current = xyz.copy()
+        current[:, axis] += run * (np.cos(theta) - 1)
+        current[:, 2] = run * np.sin(theta)
+        frames.append(current)
+    current[:, 2] = 0
+    return current, masks
+
+
 def move(image, faces, ops):
     xyz = np.c_[image, np.zeros(len(image))]
     frames = []
     masks = []
     details = []
     for op in ops:
+        if op["kind"] == "accordion":
+            xyz, pair = _accordion(xyz, faces, op, frames)
+            # The descending far panel is above the reversing strip,
+            # which is above the fixed panel. Two nested masks give these
+            # comparisons and reverse ordering only inside the strip.
+            masks.extend(pair)
+            details.append(
+                dict(
+                    op,
+                    moving_faces=np.flatnonzero(pair[0]).tolist(),
+                    translated_faces=np.flatnonzero(pair[1]).tolist(),
+                )
+            )
+            continue
+        if op["kind"] == "corner":
+            require(not masks, "corner must precede packet turns")
+            xyz, mask = _turn_corner(xyz, faces, op, frames)
+            masks.append(mask)
+            details.append(dict(op, moving_faces=np.flatnonzero(mask).tolist()))
+            continue
         i = op["i"]
         t = 1 - i
         sign = op["sign"]
@@ -285,7 +398,18 @@ def correspondence(f, base, meta, ops):
     return higher, marks, end, parity
 
 
-def refine(base_dir, folder, source, tuck, rails, timeout=12, *, directed=False):
+def refine(
+    base_dir,
+    folder,
+    source,
+    tuck,
+    rails,
+    timeout=12,
+    *,
+    directed=False,
+    corner=None,
+    synchronize=False,
+):
     r = load(base_dir / "report.json")
     base = load(base_dir / "state.json")
     f = base["fold"]
@@ -295,6 +419,23 @@ def refine(base_dir, folder, source, tuck, rails, timeout=12, *, directed=False)
         [([op["d"], x] if op["i"] == 0 else [x, op["d"]]) for x in op["span"]]
         for op in ops
     ]
+    if synchronize and len(rails) == 1 and not ops[-1]["name"]:
+        # The crease pattern, mountain/valley assignments and closed
+        # geometry are identical to two consecutive packet turns.
+        low, high = ops[-2:]
+        ops[-2:] = [
+            {
+                "kind": "accordion",
+                "i": low["i"],
+                "name": [],
+                "hinges": [low["d"], high["d"]],
+            }
+        ]
+    if corner:
+        require(not rails, "corner requires a free trunk")
+        op = _corner(r, corner)
+        ops.insert(0, op)
+        lines.append(op["line"])
     graph = pull(f, plane(f, meta), lines)
     if directed:
         from inset_motion import mesh, witness
@@ -336,6 +477,8 @@ def refine(base_dir, folder, source, tuck, rails, timeout=12, *, directed=False)
             )
             layers = check_square(state)
             save(folder / "state.json", state)
+    if corner:
+        meta = dict(meta, corner_return=corner)
     image, vertices, region = _frame(f, meta, body)
     require(np.max(abs(end - image)) < 1e-6, "different folded projection")
     parts = [

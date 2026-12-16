@@ -127,6 +127,11 @@ def inspect(folder: Path, subject: list, thin=None, allow=None):
     def raw(p):
         return [a[0] + sx * p[0], a[1] + sy * p[1]] if local else p
 
+    if meta.get("corner_return"):
+        from narrow_flap import corner_frame
+
+        x, y, sx, sy = corner_frame(f, meta)
+        a, e = (x, y), (x + w * sx, y + h * sy)
     body = sh.box(*a, *e)
     require(abs(body.area - w * h) < 1e-6, "wrong body frame")
     # A cell can cross the body boundary. Clip the whole polygon, including

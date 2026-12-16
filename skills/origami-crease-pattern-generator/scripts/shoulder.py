@@ -2,6 +2,8 @@
 
 A shoulder is a new through-stack hinge across the folded body. Its moving
 half-plane must carry the selected roots and tips intact and no others.
+After independent root turns, a finite hinge can stop at the edge of
+the body, letting a raised tip overhang the line of another shoulder.
 This does not split a point or create new independent tips in the flat base.
 """
 
@@ -60,7 +62,22 @@ def plan(anchors, parts, requests, profile, spine=()):
     require(
         all(not p.get("parent") for p in parts.values()), "requires direct flat tips"
     )
-    stations = {k: p["roots"] + p["end"] for k, p in parts.items()}
+    # An already lifted limb can overhang a projected shoulder. Its entire
+    # cross-section must follow the root, including any overhanging tip.
+    # The sweep validator still checks the actual world-space panels.
+    rooted = bool(requests) and all(g.get("root_carrier") is True for g in requests)
+    require(
+        rooted or not any(g.get("root_carrier") for g in requests),
+        "mixed carrier masks",
+    )
+    if rooted:
+        require(
+            all(profile.get(k) and profile[k][0][0] == 0 for k in parts),
+            "root carriers need every tip hinged before the shoulder",
+        )
+    stations = {
+        k: p["roots"] if rooted else p["roots"] + p["end"] for k, p in parts.items()
+    }
     names = set(parts)
     groups = []
     for req in requests:
@@ -113,6 +130,8 @@ def plan(anchors, parts, requests, profile, spine=()):
         row.update(
             id=req["id"], tips=req["tips"], degrees=req["degrees"], parent=parent
         )
+        if rooted:
+            row["root_bounds"] = list(body.bounds)
         out.append((tips, row, moving, idle))
     return [row for _, row, _, _ in reversed(out)]
 
@@ -121,7 +140,11 @@ def lift(v, q, branches):
     """Turn a fully posed child assembly about each ancestor's in-plane hinge."""
     for b in branches:
         x, y = b["normal"]
-        if x * q[0] + y * q[1] <= b["offset"] + EPS:
+        qx, qy = q
+        if "root_bounds" in b:
+            left, top, right, bottom = b["root_bounds"]
+            qx, qy = min(max(qx, left), right), min(max(qy, top), bottom)
+        if x * qx + y * qy <= b["offset"] + EPS:
             continue
         d = x * v[0] + y * v[1] - b["offset"]
         a = math.radians(b["degrees"])
@@ -240,12 +263,65 @@ def _lead(profile, goals, parts, spine, arch, branches):
     return current
 
 
+def _connections(f, parts):
+    """Cheap necessary test before subdivision, never proof of a carrier.
+
+    A material path between child turns must pass through adjacent original
+    faces. Admit whole faces and edges even when only a single endpoint
+    reaches the strip. The final check still needs connected stem subfaces.
+    """
+    v = np.asarray(f["Vf"])
+    edges = np.asarray(f["EV"])
+    contacts = {}
+    for name, part in parts.items():
+        i = 0 if part["side"] in ("left", "right") else 1
+        lo, hi = sorted(q[1 - i] for q in part["roots"])
+        axis = part["roots"][0][i]
+        sign = math.copysign(1, part["end"][0][i] - axis)
+        exposed = (
+            (sign * (v[:, i] - axis) > EPS)
+            & (v[:, 1 - i] > lo - EPS)
+            & (v[:, 1 - i] < hi + EPS)
+        )
+        contacts[name] = {
+            j for j, face in enumerate(f["FV"]) if any(exposed[k] for k in face)
+        }
+
+    def possible(row):
+        tips = [contacts[k] for k in row["tips"]]
+        if not all(tips):
+            return True
+        reaches = (v @ row["normal"] >= row["offset"] - EPS)[edges].any(axis=1)
+        adjacent = defaultdict(set)
+        for j in np.flatnonzero(reaches):
+            incident = f["EF"][j]
+            if len(incident) == 2:
+                a, b = incident
+                adjacent[a].add(b)
+                adjacent[b].add(a)
+        pending = set(tips[0])
+        while pending:
+            stack = [pending.pop()]
+            component = set(stack)
+            while stack:
+                new = adjacent[stack.pop()] - component
+                component.update(new)
+                stack.extend(new)
+            if all(component & child for child in tips[1:]):
+                return True
+            pending.difference_update(component)
+        return False
+
+    return possible
+
+
 def _layouts(folder, b, arches, attempts):
     """Keep bilateral arches first. If blocked, reserve just one body panel."""
     from articulate import _arch, _source
     from joint_plan import reserve_depth
 
-    _, parts, anchors, _ = _source(folder)
+    f, parts, anchors, _ = _source(folder)
+    possible = _connections(f, parts)
     groups = b["shoulders"]
     profile = b["profile"]
     sets = [set(g["tips"]) for g in groups]
@@ -257,12 +333,13 @@ def _layouts(folder, b, arches, attempts):
     def probe(arch, panels, req):
         spine = _arch(anchors, parts, arch, panels)
         branches = plan(anchors, parts, req, profile, spine)
+        require(all(map(possible, branches)), "no material path between child turns")
         room = min(r["depth"] for r in branches)
         if panels and 0 in panels:
             # Balance shoulder clearance against the change in actual
             # body span. An oversized turn also eats into the central panel.
             axis, side, at, _ = spine[0]
-            lo, hi = sorted({v[axis] for v in anchors})
+            lo, hi = min(v[axis] for v in anchors), max(v[axis] for v in anchors)
             span = at - lo if side < 0 else hi - at
             nominal = 0.24 * (hi - lo)
             room *= min(span, nominal) / max(span, nominal)
@@ -284,7 +361,23 @@ def _layouts(folder, b, arches, attempts):
         # A narrow inner strip can miss a child on the actual material.
         # First move the two ribs independently towards the middle, then
         # try a single end panel. Preserve at least 12% of the central span.
-        req = reserve_depth(groups) if flexible else groups
+        variants = [reserve_depth(groups) if flexible else groups]
+        if flexible and all(g.get("root_carrier") for g in groups):
+            # Push the child toward the next attachment to reach the return
+            # crease. Keep more of the shared corner for the unrelated strip.
+            variants.append(
+                [
+                    dict(
+                        g,
+                        clearance_fraction=0.95
+                        if any(c < tips for c in sets)
+                        else 0.9
+                        if any(tips < p for p in sets)
+                        else 0.5,
+                    )
+                    for g, tips in zip(groups, sets, strict=True)
+                ]
+            )
         ends = (0.24, 0.16, 0.19, 0.33)
         for widths, limit in (
             (product((0.24, 0.33, 0.40, 0.44), repeat=2), 1),
@@ -294,7 +387,7 @@ def _layouts(folder, b, arches, attempts):
             for low, high in widths:
                 if low == high == 0.24 and not flexible:
                     continue
-                for arch in arches:
+                for arch, req in product(arches, variants):
                     try:
                         room, choice = probe(arch, [low, high], req)
                     except ValueError:
@@ -310,7 +403,12 @@ def _layouts(folder, b, arches, attempts):
                 options.values(), key=lambda opt: opt[0], reverse=True
             )[:limit]:
                 yield target(*choice)
-    yield None, None, groups, profile
+    try:
+        probe(None, None, groups)
+    except ValueError as exc:
+        attempts.append({"arch": None, "reason": str(exc)})
+    else:
+        yield None, None, groups, profile
 
 
 def finish(folder, b, *, joint=False):

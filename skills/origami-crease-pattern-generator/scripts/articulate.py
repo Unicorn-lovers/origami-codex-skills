@@ -15,6 +15,8 @@ import hashlib
 import json
 import math
 from collections import defaultdict
+from contextlib import contextmanager
+from contextvars import ContextVar
 from itertools import combinations, pairwise
 from pathlib import Path
 
@@ -38,8 +40,33 @@ from shapely import LineString, Polygon, box, union_all
 from shapely.ops import split
 from shoulder import blade, lift, plan
 
+_verified = ContextVar("verified_flat_design", default=None)
+
+
+@contextmanager
+def source_cache():
+    """Share verified geometry only during one search on an unchanged sheet."""
+    token = _verified.set({})
+    try:
+        yield
+    finally:
+        _verified.reset(token)
+
 
 def _source(folder):
+    cache = _verified.get()
+    if cache is None:
+        return _verify(folder)
+    key = tuple(
+        (folder / name).read_bytes()
+        for name in ("report.json", "state.json", "candidate.cp")
+    )
+    if key not in cache:
+        cache[key] = _verify(folder)
+    return cache[key]
+
+
+def _verify(folder):
     report, state = load(folder / "report.json"), load(folder / "state.json")
     cp = folder / "candidate.cp"
     f = state["fold"]
@@ -62,13 +89,18 @@ def _source(folder):
             region, body, report["source_design"]["parts"], meta["parts"], vertices
         )
         anchors = [vertices[tuple(p)] for p in meta["anchors"]]
+        if meta.get("corner_return"):
+            from narrow_flap import body_polygon
+
+            anchors = body_polygon(meta)
         if meta.get("spoke_roots"):
             # Recover the rigid image before the silhouette was quantized.
             a, b, c = [f["Vf"][f["V"].index(u)] for u in meta["anchors"][:3]]
             sx = 1 if b[0] > a[0] else -1
             sy = 1 if c[1] > a[1] else -1
+            u, v = vertices[tuple(meta["anchors"][0])]
             full = [
-                [round((x - a[0]) * sx, 11), round((y - a[1]) * sy, 11)]
+                [round((x - a[0]) * sx + u, 11), round((y - a[1]) * sy + v, 11)]
                 for x, y in f["Vf"]
             ]
             require(np.max(abs(np.array(full) - image)) < EPS, "oblique image differs")
@@ -149,7 +181,7 @@ def _arch(anchors, parts, arch, body_panels=None):
         "invalid arch",
     )
     i = "xy".index(axis)
-    a, b = sorted({p[i] for p in anchors})
+    a, b = min(p[i] for p in anchors), max(p[i] for p in anchors)
     occupied = sorted(
         sorted(r[i] for r in p["roots"])
         for p in parts.values()
@@ -464,7 +496,10 @@ def articulate(folder, profile, out, *, arch=None, shoulders=None, body_panels=N
     def pose(q):
         return _pose(q, joints, spine, arch, branches)
 
-    blades = [joint[-1] for joint in joints + spine] + [blade(row) for row in branches]
+    blades = [joint[-1] for joint in joints + spine] + [
+        LineString(row["hinge"]) if "root_bounds" in row else blade(row)
+        for row in branches
+    ]
     model, error = _mesh(f, blades, pose)
     z = [v[2] for v in model["vertices_coords"]]
     end_edges = {k: list(map(pose, p["end"])) for k, p in parts.items()}
