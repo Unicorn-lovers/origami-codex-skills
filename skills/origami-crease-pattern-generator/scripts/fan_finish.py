@@ -1,6 +1,7 @@
 """Turn exposed tip packets and return bands after the two fan collapses."""
 
 import hashlib
+import itertools
 
 import numpy as np
 import shapely as sh
@@ -129,7 +130,9 @@ def turns(r, tuck, rails):
             if i != axis:
                 continue
             require(
-                0 < width / 3 <= final < width and at - width / 2 > last,
+                0 < final < width
+                and width / 3 <= final + 1e-9
+                and at - width / 2 > last,
                 "overlapping band",
             )
             parts = [
@@ -137,7 +140,14 @@ def turns(r, tuck, rails):
                 for p in spec["parts"]
                 if int(p["side"] in ("left", "right")) == axis
                 and p["at"] == at
-                and p["width"] == width
+                and (
+                    p["width"] == width
+                    or abs(
+                        r.get("projected", {}).get(p["id"], {}).get("width", p["width"])
+                        - width
+                    )
+                    < 1e-6
+                )
             ]
             if not parts:
                 # A passive band may shorten the trunk, but cannot
@@ -221,20 +231,61 @@ def _turn_corner(xyz, faces, op, frames):
     return current, mask
 
 
-def _accordion(xyz, faces, op, frames):
-    """Close two free parallel hinges together, without stacking the far end.
+def _coordinate(ops, rails):
+    """Move each parallel run in one sweep. Keep unrelated tab tips accessible."""
+    if not rails or len({r[0] for r in rails}) != 1:
+        return ops
+    axis = rails[0][0]
+    tips, pleats = ops[: -2 * len(rails)], ops[-2 * len(rails) :]
+    parked, before = [], []
+    for op in tips:
+        lo, hi = op["span"]
+        # Outboard tabs can stay upright while a through-pleat beneath
+        # their intended landing is formed. Disjoint tangent intervals
+        # ensure independent opening and release without tip collisions.
+        if (
+            op["kind"] == "tuck"
+            and op["i"] == axis
+            and all(
+                hi <= other["span"][0] or lo >= other["span"][1] for other in parked
+            )
+        ):
+            parked.append(op)
+        else:
+            before.append(op)
+    names = [name for op in pleats[::2] for name in op["name"]]
+    return [
+        *before,
+        {
+            "kind": "concertina" if parked or names or len(rails) > 1 else "accordion",
+            "i": axis,
+            "name": names,
+            "hinges": [op["d"] for op in pleats],
+            **({"parked": parked} if parked else {}),
+        },
+    ]
 
-    For angle t strictly between 0 and pi the two outside panels are
-    parallel, at heights 0 and (b-a) sin(t). The open strip interpolates
-    strictly between those heights. Thus no interiors from different
-    regions can meet, even when their planar projections overlap.
+
+def _accordion(xyz, faces, op, frames):
+    """Close disjoint pairs of through-hinges on parallel horizontal carriers.
+
+    At angle t each carrier translates by the accumulated run at earlier
+    strips times (cos(t)-1, sin(t)). For 0 < t < pi carrier height strictly
+    increases between successive carriers. The open strips interpolate
+    disjoint height intervals, even where their planar projections overlap.
     """
     axis = op["i"]
-    a, b = op["hinges"]
-    require(a < b and np.max(abs(xyz[:, 2])) < 1e-6, "expected two ordered flat hinges")
+    hinges = op["hinges"]
+    require(
+        len(hinges) >= 2
+        and len(hinges) % 2 == 0
+        and all(b > a for a, b in itertools.pairwise(hinges))
+        and np.max(abs(xyz[:, 2])) < 1e-6,
+        "expected ordered flat hinges",
+    )
     x = xyz[:, axis]
     masks = []
-    for line in (a, b):
+    for line in hinges:
         plus = x > line + 1e-6
         minus = x < line - 1e-6
         moving = np.array([any(plus[f]) for f in faces])
@@ -249,12 +300,16 @@ def _accordion(xyz, faces, op, frames):
             len(seam) >= 2 and np.max(abs(x[seam] - line)) < 1e-6,
             "broken accordion seam",
         )
+        require(
+            moving.any()
+            and (~moving).any()
+            and (not masks or (masks[-1] & ~moving).any()),
+            "empty accordion panel",
+        )
         masks.append(moving)
-    require(
-        masks[1].any() and (masks[0] & ~masks[1]).any() and (~masks[0]).any(),
-        "empty accordion panel",
+    run = sum(
+        np.clip(x - a, 0, b - a) for a, b in zip(hinges[::2], hinges[1::2], strict=True)
     )
-    run = np.clip(x - a, 0, b - a)
     for theta in np.linspace(0, np.pi, 5)[1:]:
         current = xyz.copy()
         current[:, axis] += run * (np.cos(theta) - 1)
@@ -264,23 +319,99 @@ def _accordion(xyz, faces, op, frames):
     return current, masks
 
 
+def _park(xyz, end, faces, op, frames):
+    """Raise each free margin, shorten its carrier underneath, then tuck.
+
+    Every stationary point moves at fixed tangent coordinate, affinely
+    in cos(t). Checking the outboard half-strip at both ends certifies
+    that it cannot cross the vertical tab during the coupled sweep.
+    """
+    axis = op["i"]
+    x, y = xyz[:, axis], xyz[:, 1 - axis]
+    output = end.copy()
+    masks = []
+    spans = []
+    for packet in op["parked"]:
+        line, sign = packet["d"], packet["sign"]
+        lo, hi = packet["span"]
+        require(
+            packet["i"] == axis
+            and packet["kind"] == "tuck"
+            and sign in (-1, 1)
+            and lo < hi
+            and all(hi <= a or lo >= b for a, b in spans)
+            and (line < op["hinges"][0] if sign < 0 else line > op["hinges"][-1]),
+            "invalid parked margin",
+        )
+        spans.append((lo, hi))
+        distance = sign * (x - line)
+        active = (distance > 1e-6) & (y >= lo - 1e-6) & (y <= hi + 1e-6)
+        moving = np.array([any(active[f]) for f in faces])
+        ids = sorted({k for j, f in enumerate(faces) if moving[j] for k in f})
+        fixed_faces = [f for j, f in enumerate(faces) if not moving[j]]
+        seam = sorted(set(ids).intersection(k for f in fixed_faces for k in f))
+        require(
+            len(seam) >= 2
+            and np.max(abs(distance[seam])) < 1e-6
+            and np.min(distance[ids]) >= -1e-6
+            and np.min(y[ids]) >= lo - 1e-6
+            and np.max(y[ids]) <= hi + 1e-6,
+            "parked packet seam",
+        )
+        for stop in (xyz, end):
+            hinge = stop[seam[0], axis]
+            edge = sh.box(
+                min(hinge, hinge + sign * 500), lo, max(hinge, hinge + sign * 500), hi
+            )
+            fixed = panels(stop[:, [axis, 1 - axis]], fixed_faces)
+            require(
+                np.all(sh.area(sh.intersection(fixed, edge)) < 1e-6),
+                "obstructed vertical pocket",
+            )
+        for frame in frames[-4:-1]:
+            frame[ids, axis] -= sign * distance[ids]
+            frame[ids, 2] += distance[ids]
+        output[ids, axis] -= 2 * sign * distance[ids]
+        masks.append(moving)
+    frames[-1] = output
+    return output, masks
+
+
 def move(image, faces, ops):
     xyz = np.c_[image, np.zeros(len(image))]
     frames = []
     masks = []
     details = []
     for op in ops:
-        if op["kind"] == "accordion":
-            xyz, pair = _accordion(xyz, faces, op, frames)
-            # The descending far panel is above the reversing strip,
-            # which is above the fixed panel. Two nested masks give these
-            # comparisons and reverse ordering only inside the strip.
-            masks.extend(pair)
+        if op["kind"] in ("accordion", "concertina"):
+            start = xyz
+            xyz, sequence = _accordion(start, faces, op, frames)
+            # Descending carriers land above earlier ones. Nested masks
+            # reverse ordering only within each turning strip.
+            masks.extend(sequence)
+            moving = sequence[0].copy()
+            translated = np.logical_xor.reduce(sequence[1:], axis=0)
+            info = {}
+            if op.get("parked"):
+                # Four samples: upright, halfway along the rail, end
+                # of rail still upright, and released on the final stack.
+                frames[-4:] = [start.copy(), frames[-3], xyz.copy(), xyz]
+                xyz, held = _park(start, xyz, faces, op, frames)
+                masks.extend(held)
+                for mask in held:
+                    moving |= mask
+                    translated &= ~mask
+                info["parked_faces"] = [np.flatnonzero(mask).tolist() for mask in held]
+            if op["kind"] == "concertina":
+                info["hinge_faces"] = [
+                    np.flatnonzero(mask).tolist() for mask in sequence
+                ]
             details.append(
                 dict(
                     op,
-                    moving_faces=np.flatnonzero(pair[0]).tolist(),
-                    translated_faces=np.flatnonzero(pair[1]).tolist(),
+                    moving_faces=np.flatnonzero(moving).tolist(),
+                    translated_faces=np.flatnonzero(translated).tolist(),
+                    **info,
                 )
             )
             continue
@@ -409,6 +540,7 @@ def refine(
     directed=False,
     corner=None,
     synchronize=False,
+    coordinated=False,
 ):
     r = load(base_dir / "report.json")
     base = load(base_dir / "state.json")
@@ -419,7 +551,9 @@ def refine(
         [([op["d"], x] if op["i"] == 0 else [x, op["d"]]) for x in op["span"]]
         for op in ops
     ]
-    if synchronize and len(rails) == 1 and not ops[-1]["name"]:
+    if coordinated:
+        ops = _coordinate(ops, rails)
+    elif synchronize and len(rails) == 1 and not ops[-1]["name"]:
         # The crease pattern, mountain/valley assignments and closed
         # geometry are identical to two consecutive packet turns.
         low, high = ops[-2:]
@@ -432,8 +566,19 @@ def refine(
             }
         ]
     if corner:
-        require(not rails, "corner requires a free trunk")
         op = _corner(r, corner)
+        if rails:
+            require(coordinated and len(rails) == 1, "corner requires a free trunk")
+            # Both the source triangle and its reflected landing are
+            # inside the corner square. Keep that entire square on one
+            # rigid outer carrier, even after the rail shortens the body.
+            rail_axis, at, span, _ = rails[0]
+            _, leg = corner
+            distance = meta["body"][rail_axis] - at if op["origin"][rail_axis] else at
+            require(
+                distance - span / 2 > leg + 1e-6 and 2 * leg < min(body),
+                "rail touches corner return",
+            )
         ops.insert(0, op)
         lines.append(op["line"])
     graph = pull(f, plane(f, meta), lines)
@@ -478,7 +623,7 @@ def refine(
             layers = check_square(state)
             save(folder / "state.json", state)
     if corner:
-        meta = dict(meta, corner_return=corner)
+        meta = dict(meta, corner_return=corner, body=body)
     image, vertices, region = _frame(f, meta, body)
     require(np.max(abs(end - image)) < 1e-6, "different folded projection")
     parts = [

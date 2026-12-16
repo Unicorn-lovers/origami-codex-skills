@@ -512,6 +512,25 @@ def replay(folder, base_dir, first=0, samples=12):
                 panels(start[:, :2], [faces[k] for k in moving]), 1e-7
             )
             turn["access"].update(_purchase(start, faces, original, moving, packet))
+        if turn.get("parked_faces"):
+            # A purchase on the translating trunk alone cannot locate the
+            # independent margins that must be raised before the contraction.
+            turn["parked_access"] = [
+                dict(
+                    name=tab["name"],
+                    **_purchase(
+                        start,
+                        faces,
+                        original,
+                        ids,
+                        sh.set_precision(
+                            panels(start[:, :2], [faces[k] for k in ids]), 1e-7
+                        ),
+                    ),
+                )
+                for tab, ids in zip(turn["parked"], turn["parked_faces"], strict=True)
+            ]
+            turn["phases"] = ["lift", "half_pleat", "close_pleat", "release"]
         start = folds[4 * j + 3]
         closed = turn["closed"] = handling(start, faces, original)
     frames += folds

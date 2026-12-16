@@ -436,6 +436,17 @@ def assembly(path, b, r, *, relocate=False, joint=False):
 
                     yield reserve_depth(req)
                 yield from shoulders(req, r["projected"], r["body"], targets)
+            if joint and b.get("integrated") and b.get("arch"):
+                from itertools import islice
+
+                from articulate import _source
+                from recover_branch import _repairs
+
+                # This is still the same CP. Test a different carrier only
+                # before dropping a requested group, never after selection.
+                variant = [dict(g, root_carrier=True) for g in req]
+                for proposal, _ in islice(_repairs(_source(path), b, variant), 2):
+                    yield proposal
             for count in range(len(req) - 1, 0, -1):
                 yield from combinations(req, count)
 
@@ -495,6 +506,8 @@ def assembly(path, b, r, *, relocate=False, joint=False):
 
 
 def make(item, b, path, source, timeout=12, thin=None, allow=None, *, joint=False):
+    if item.get("integrated"):
+        b = dict(b, integrated=not b.get("shoulders"))
     if joint and item.get("shoulders") and not b.get("shoulders"):
         b = dict(b, shoulders=item["shoulders"])
     subject = b["subject"]
@@ -537,6 +550,7 @@ def make(item, b, path, source, timeout=12, thin=None, allow=None, *, joint=Fals
                 directed="insets" in item,
                 corner=item.get("corner"),
                 synchronize=joint,
+                coordinated=item.get("coordinated", False),
             )
         require(
             set(r["projected"]) == {p[0] for p in subject[4]}, "lost requested part"
@@ -628,10 +642,15 @@ def design(
     separated=False,
     joint=False,
     experience=(),
+    integrated=False,
+    memory=None,
+    stock=None,
     insets=True,
     peak_limit=None,
     require_joint=False,
 ):
+    require(not memory or integrated, "memory needs integrated planning")
+    joint = joint or integrated
     separated = separated or joint
     whole = whole or separated
     require(not experience or (whole and insets), "practice needs whole-sheet planning")
@@ -698,7 +717,21 @@ def design(
                 "unknown or repeated tip",
             )
         case.update(requested_groups=[g["tips"] for g in groups], local_returns=insets)
-        proposals = distribute(b["subject"], thin, insets=insets, groups=groups)
+        if integrated:
+            from weave_plan import propose as distribute
+            from weave_plan import select as select_motion
+
+            case.update(integrated=True, learned=bool(memory), stock=stock or {})
+            proposals = distribute(
+                b["subject"],
+                thin,
+                insets=insets,
+                groups=groups,
+                memory=memory,
+                stock=stock,
+            )
+        else:
+            proposals = distribute(b["subject"], thin, insets=insets, groups=groups)
         if experience:
             from sheet_plan import rehearse
 
@@ -825,6 +858,10 @@ if __name__ == "__main__":
         action="store_true",
         help="require all branches and a fitted slender child",
     )
+    p.add_argument("--memory", type=Path, help="prior fit residuals from weave_plan.py")
+    p.add_argument(
+        "--legacy-joint", action="store_true", help="use the original joint planner"
+    )
     p.add_argument("--style", default="natural")
     p.add_argument("--family")
     p.add_argument("--flat-folder-dir", type=Path, required=True)
@@ -838,11 +875,24 @@ if __name__ == "__main__":
     require(b["subject"][1] == a.name, "title mismatch")
     path = a.out / "motion" if a.compare else a.out
     intent = {k: b[k] for k in ("thin", "allow") if k in b}
+    integrated = not (
+        a.legacy_joint
+        or a.separated
+        or a.whole
+        or a.paired
+        or a.common_width
+        or a.distributed
+        or a.no_insets
+        or a.experience
+    )
     result = design(
         b,
         path,
         a.flat_folder_dir,
         a.budget,
+        integrated=integrated,
+        memory=load(a.memory) if a.memory else None,
+        stock=b.get("stock"),
         paired=a.paired,
         distributed=not (a.paired or a.common_width),
         whole=not (a.paired or a.common_width or a.distributed or a.no_insets),
