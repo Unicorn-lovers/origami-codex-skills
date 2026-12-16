@@ -103,6 +103,10 @@ def inspect(folder: Path, subject: list, thin=None, allow=None):
     meta = report["material"]
     vertices = {tuple(v): p for v, p in zip(f["V"], f["Vf"], strict=True)}
 
+    if meta.get("spoke_roots"):
+        from spoke_fold import register
+
+        register(f, meta, vertices)
     if meta.get("edge_roots"):
         from needle import boundary_roots
 

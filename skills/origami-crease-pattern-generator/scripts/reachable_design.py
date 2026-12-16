@@ -392,7 +392,7 @@ def propose(subject, thin=None, *, paired=False):
                 break
 
 
-def assembly(path, b, r):
+def assembly(path, b, r, *, relocate=False):
     """Keep unachieved groups explicit even if a reduced pose is reachable."""
     from create_origami import aim
     from limb_plan import requests
@@ -403,30 +403,39 @@ def assembly(path, b, r):
     attempts = []
     if req:
         targets = aim(path, b["profile"], None, b.get("z_gt"))
-        for count in range(len(req), 0, -1):
-            for subset in combinations(req, count):
-                if len(attempts) >= 12:
-                    break
-                w, h = r["body"]
+
+        def alternatives():
+            yield req
+            if relocate and not b.get("shoulders"):
+                from delta_plan import shoulders
+
+                yield from shoulders(req, r["projected"], r["body"], targets)
+            for count in range(len(req) - 1, 0, -1):
+                yield from combinations(req, count)
+
+        for subset in alternatives():
+            if len(attempts) >= 12:
+                break
+            w, h = r["body"]
+            try:
+                shoulder_plan(
+                    [(0, 0), (w, 0), (0, h), (w, h)],
+                    r["projected"],
+                    subset,
+                    targets,
+                )
+            except ValueError as exc:
+                attempts.append({"shoulders": list(subset), "reason": str(exc)})
+                continue
+            for factor in (1, 0.45):
+                chosen = [dict(x, degrees=x["degrees"] * factor) for x in subset]
                 try:
-                    shoulder_plan(
-                        [(0, 0), (w, 0), (0, h), (w, h)],
-                        r["projected"],
-                        subset,
-                        targets,
-                    )
-                except ValueError as exc:
-                    attempts.append({"shoulders": list(subset), "reason": str(exc)})
-                    continue
-                for factor in (1, 0.45):
-                    chosen = [dict(x, degrees=x["degrees"] * factor) for x in subset]
-                    try:
-                        result = carry(path, dict(b, profile=targets, shoulders=chosen))
-                    except FAILURES as exc:
-                        attempts.append({"shoulders": chosen, "reason": str(exc)})
-                    else:
-                        result["previous"] = attempts
-                        return result
+                    result = carry(path, dict(b, profile=targets, shoulders=chosen))
+                except FAILURES as exc:
+                    attempts.append({"shoulders": chosen, "reason": str(exc)})
+                else:
+                    result["previous"] = attempts
+                    return result
     result = finish(path, b, r, 3)
     result["previous"] = attempts
     return result
@@ -487,8 +496,25 @@ def make(item, b, path, source, timeout=12, thin=None, allow=None):
             and detail["within"]
             and r["projected"][n]["length"] >= 2 * r["projected"][n]["width"]
         ]
+        row["retained_four"] = [
+            n
+            for n, _, _, w, l in subject[4]
+            if l >= 4 * w
+            and n in row["retained_long"]
+            and r["projected"][n]["length"] >= 4 * r["projected"][n]["width"]
+        ]
         stage = "finish"
-        result = assembly(path, b, r) if "insets" in item else finish(path, b, r, 3)
+        result = (
+            assembly(
+                path,
+                b,
+                r,
+                relocate=item.get("method")
+                in ("spoke", "spoke-rail", "opposing", "opposing-compact"),
+            )
+            if "insets" in item
+            else finish(path, b, r, 3)
+        )
         row["completed_groups"] = [x["tips"] for x in result.get("branches", [])]
         save(path / "finish.json", result)
         require(
@@ -526,11 +552,13 @@ def design(
     paired=False,
     distributed=False,
     whole=False,
+    separated=False,
     experience=(),
     insets=True,
     peak_limit=None,
     require_joint=False,
 ):
+    whole = whole or separated
     require(not experience or (whole and insets), "practice needs whole-sheet planning")
     distributed = distributed or whole
     require(1 <= budget <= 30, "budget 1..30")
@@ -568,6 +596,13 @@ def design(
             from sheet_plan import select as select_motion
 
             case["whole_sheet"] = True
+        if separated:
+            from delta_plan import propose as distribute
+            from delta_plan import select as select_motion
+
+            case["separated_returns"] = True
+            if peak_limit is None:
+                peak_limit = 80
         require(not paired, "choose a single allocation method")
         groups = requests(b)
         require(groups or not require_joint, "joint selection needs branch groups")
@@ -687,6 +722,7 @@ if __name__ == "__main__":
         type=Path,
         help="one previous trial.json per option",
     )
+    p.add_argument("--whole", action="store_true", help="allow two full crossing banks")
     p.add_argument("--paired", action="store_true")
     p.add_argument("--compare", action="store_true")
     p.add_argument("--common-width", action="store_true")
@@ -714,6 +750,14 @@ if __name__ == "__main__":
         paired=a.paired,
         distributed=not (a.paired or a.common_width),
         whole=not (a.paired or a.common_width or a.distributed or a.no_insets),
+        separated=not (
+            a.whole
+            or a.paired
+            or a.common_width
+            or a.distributed
+            or a.no_insets
+            or a.experience
+        ),
         insets=not a.no_insets,
         experience=a.experience or (),
         peak_limit=a.peak_limit,

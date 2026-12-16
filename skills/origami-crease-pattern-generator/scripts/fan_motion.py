@@ -6,6 +6,7 @@ from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
+import shapely as sh
 from compose_parts import layout, verify_shape
 from creative_design import load, save
 from dotfold import FLAT_REV
@@ -78,6 +79,10 @@ def sweep(xy, axis, folds, t, sign=1, shortening=0, weights=None):
 
 
 def stages(spec, meta, first=0, returns=None):
+    if "spokes" in spec:
+        from spoke_fold import stages as spokes
+
+        return spokes(spec, meta, first, returns)
     if "edge_fans" in spec:
         from needle import edge_stages
 
@@ -116,7 +121,12 @@ def motion(f, seq):
         if isinstance(g, dict):
             from inset_motion import pinch
 
-            sample = pinch(f, xy, axis, g, banks[axis])
+            if "spokes" in g:
+                from spoke_fold import turn
+
+                sample = turn(f, xy, axis, g, banks[axis])
+            else:
+                sample = pinch(f, xy, axis, g, banks[axis])
             levels.append(sample)
             xy = sample(1)[:, :2]
             continue
@@ -142,46 +152,60 @@ def motion(f, seq):
 def algebra(f, seq):
     """Signed depth at closure on each moving plane; earlier stacks flip with later turns."""
     levels = motion(f, seq)
-    heights = []
     end = levels[-1](1)[:, :2]
-    for level in levels:
-        # Derivative with respect to 1/u at closure, u=tan(phi/2).
+    # All closures use the same design matrix. Solve all plane fields for
+    # one material face together, then flip by that face's later turns.
+    ids = np.concatenate(f["FV"])
+    rings = np.repeat(np.arange(len(f["FV"])), list(map(len, f["FV"])))
+
+    def winding(xy):
+        return sh.is_ccw(sh.linearrings(xy[ids, :2], indices=rings))
+
+    final = winding(end)
+    heights = []
+    signs = []
+    for level in reversed(levels):
         z = sum(2 * k * block[1][:, 2] for k, block in level.weights.items())
-        planes = []
-        projected = level(1)
-        for face in f["FV"]:
-            a = np.c_[end[face], np.ones(len(face))]
-            side = (
-                1
-                if Polygon(projected[face, :2]).exterior.is_ccw
-                == Polygon(end[face]).exterior.is_ccw
-                else -1
-            )
-            p = np.linalg.lstsq(a, z[face], rcond=None)[0]
-            require(max(abs(a @ p - z[face])) < 1e-5, "nonrigid depth field")
-            planes.append(p * side)
-        heights.append(np.array(planes))
-    return end, heights[::-1]
+        heights.append(z)
+        signs.append(np.where(winding(level(1)) == final, 1, -1))
+    coordinates = np.c_[end, np.ones(len(end))]
+    values = np.column_stack(heights)
+    planes = []
+    for face in f["FV"]:
+        a, b = coordinates[face], values[face]
+        p = np.linalg.lstsq(a, b, rcond=None)[0]
+        require(np.max(abs(a @ p - b)) < 1e-5, "nonrigid depth field")
+        planes.append(p.T)
+    return end, list(np.transpose(planes, (1, 0, 2)) * np.array(signs)[:, :, None])
 
 
 def order(state, seq):
     f = state["fold"]
     end, depth = algebra(f, seq)
+    material = np.asarray(f["V"])
+    polys = np.asarray([Polygon(end[face]) for face in f["FV"]])
     parity = [
-        Polygon(end[face]).exterior.is_ccw
-        != Polygon(np.array(f["V"])[face]).exterior.is_ccw
-        for face in f["FV"]
+        p.exterior.is_ccw != Polygon(material[face]).exterior.is_ccw
+        for p, face in zip(polys, f["FV"])
     ]
-    polys = [Polygon(end[face]) for face in f["FV"]]
     above = set()
-    for i, j, _ in state["orders"]:
-        p = polys[i].intersection(polys[j]).representative_point()
-        require(not p.is_empty, "mismatched projection")
+    # Batch exact same overlap and point-on-surface operations in GEOS.
+    # At coincident faces use the first resolvable component, in closure order.
+    if state["orders"]:
+        i, j = np.asarray([(i, j) for i, j, _ in state["orders"]], dtype=np.int64).T
+        points = sh.point_on_surface(sh.intersection(polys[i], polys[j]))
+        require(not np.any(sh.is_empty(points)), "mismatched projection")
+        p = np.c_[sh.get_coordinates(points), np.ones(len(i))]
         for field in depth:
-            h = (field[i] - field[j]) @ [p.x, p.y, 1]
-            if abs(h) > 1e-5:
-                above.add((i, j) if h > 0 else (j, i))
+            h = np.einsum("ij,ij->i", field[i] - field[j], p)
+            up = h > 1e-5
+            down = h < -1e-5
+            above.update(zip(i[up].tolist(), j[up].tolist()))
+            above.update(zip(j[down].tolist(), i[down].tolist()))
+            unresolved = ~(up | down)
+            if not unresolved.any():
                 break
+            i, j, p = i[unresolved], j[unresolved], p[unresolved]
         else:
             raise ValueError("inseparable depths")
     marks = []
@@ -384,7 +408,12 @@ def replay(folder, base_dir, first=0, samples=12):
             for turn in func.turns:
                 mask = set(turn.pop("faces"))
                 turn["moving_faces"] = [j for j, p in enumerate(parents) if p in mask]
-                turn["path_axis_at"] = float(turn["axis_at"] - origin[axis])
+                if "hinge" in turn:
+                    turn["path_hinge"] = (
+                        np.asarray(turn["hinge"]) - origin[:2]
+                    ).tolist()
+                else:
+                    turn["path_axis_at"] = float(turn["axis_at"] - origin[axis])
             checks.append(
                 dict(axis="xy"[axis], insets=func.turns, exposure_pairs=count, **check)
             )

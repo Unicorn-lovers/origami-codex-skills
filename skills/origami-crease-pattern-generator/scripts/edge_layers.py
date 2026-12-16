@@ -1,7 +1,8 @@
 """Audit one static Flat-Folder layer witness against projected face polygons."""
 
+import marshal
 import math
-from collections import defaultdict
+from collections import defaultdict, deque
 from itertools import combinations, pairwise
 
 from shapely import Polygon, union_all
@@ -153,11 +154,25 @@ def check_layers(state: dict) -> dict:
         raise ValueError(f"invalid layer witness: {exc}") from exc
 
 
+# The same base and refined states are independently reopened for each
+# finishing hinge. Match their full typed bytes (including all face orders),
+# never a filename, digest alone, or Python equality where True == 1.
+_verified = deque(maxlen=2)
+
+
 def check_square(state):
     """A projection and an order witness alone cannot certify the material boundary."""
     from field_design import EPS, HALF, SIZE
     from shapely import box
 
+    try:
+        snapshot = marshal.dumps(state, 2)
+    except (ValueError, TypeError, OverflowError):
+        snapshot = None
+    if snapshot is not None:
+        for old, result in tuple(_verified):
+            if snapshot == old:
+                return result.copy()
     layers = check_layers(state)
     f = state["fold"]
     pieces = [Polygon([f["V"][i] for i in face]) for face in f["FV"]]
@@ -168,4 +183,6 @@ def check_square(state):
         and union_all(pieces).symmetric_difference(square).area < EPS,
         "square material changed",
     )
+    if snapshot is not None and len(snapshot) <= 4_000_000:
+        _verified.append((snapshot, layers.copy()))
     return layers

@@ -137,15 +137,30 @@ def measure(poly, body, parts, material, vertices):
     return measured
 
 
+def projected_frame(f, meta):
+    """Rational oblique reflections need not land on the material CP lattice."""
+    if not meta.get("spoke_roots"):
+        return f
+    # Only quantize the flat image to the same grid as field_measure.outline.
+    # Material vertices, assignments and layer certificates are never changed.
+    return dict(f, Vf=[[round(q, 7) for q in p] for p in f["Vf"]])
+
+
 def _frame(f, meta, body):
     w, h = body
-    image = align(f, meta["anchors"][:3], [(0, 0), (w, 0), (0, h)])
+    image = align(
+        projected_frame(f, meta), meta["anchors"][:3], [(0, 0), (w, 0), (0, h)]
+    )
     vertices = {tuple(clean(p)): v for p, v in zip(f["V"], image, strict=True)}
     require(
         len(vertices) == len(image)
         and vertices[tuple(clean(meta["anchors"][3]))] == clean(body),
         "ambiguous material or body frame",
     )
+    if meta.get("spoke_roots"):
+        from spoke_fold import register
+
+        register(f, meta, vertices)
     if meta.get("edge_roots"):
         from needle import boundary_roots
 

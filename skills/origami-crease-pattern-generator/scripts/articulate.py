@@ -62,6 +62,17 @@ def _source(folder):
             region, body, report["source_design"]["parts"], meta["parts"], vertices
         )
         anchors = [vertices[tuple(p)] for p in meta["anchors"]]
+        if meta.get("spoke_roots"):
+            # Recover the rigid image before the silhouette was quantized.
+            a, b, c = [f["Vf"][f["V"].index(u)] for u in meta["anchors"][:3]]
+            sx = 1 if b[0] > a[0] else -1
+            sy = 1 if c[1] > a[1] else -1
+            full = [
+                [round((x - a[0]) * sx, 11), round((y - a[1]) * sy, 11)]
+                for x, y in f["Vf"]
+            ]
+            require(np.max(abs(np.array(full) - image)) < EPS, "oblique image differs")
+            return dict(f, Vf=full, oblique=True), parts, anchors, report["cp_sha256"]
         return dict(f, Vf=image), parts, anchors, report["cp_sha256"]
     if "forks" in report["design"]:
         from branch_fold import articulation
@@ -261,9 +272,11 @@ def _hinge_pieces(poly, line):
 
 def _patches(f, blades):
     for j, face in enumerate(f["FV"]):
-        p, q = (
-            [complex(*clean(points[i])) for i in face] for points in (f["V"], f["Vf"])
-        )
+        p = [complex(*clean(f["V"][i])) for i in face]
+        q = [
+            complex(*(f["Vf"][i] if f.get("oblique") else clean(f["Vf"][i])))
+            for i in face
+        ]
         # Inverse of this face's flat rigid transformation, including its parity.
         k = max(range(len(q)), key=lambda k: abs(q[k] - q[0]))
 

@@ -7,13 +7,15 @@ from branch_fold import align, pull
 from creative_design import load, save
 from edge_layers import check_square
 from field_design import Graph, clean, fixed_state, require, solve
-from narrow_flap import _frame, measure
+from narrow_flap import _frame, measure, projected_frame
 from shapely import Polygon
 
 
 def plane(f, meta):
     w, h = meta["body"]
-    return align(f, meta["anchors"][:3], [(0, 0), (w, 0), (0, h)])
+    return align(
+        projected_frame(f, meta), meta["anchors"][:3], [(0, 0), (w, 0), (0, h)]
+    )
 
 
 def lift(old, points, faces):

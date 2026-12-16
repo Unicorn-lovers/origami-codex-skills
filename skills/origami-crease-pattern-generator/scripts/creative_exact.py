@@ -5,11 +5,11 @@ Rational arithmetic describes the serialized input, not an intended irrational c
 import argparse, math, json
 from fractions import Fraction as F
 from functools import cmp_to_key
-from itertools import combinations
 from collections import defaultdict
 from pathlib import Path
 
 def q(x):
+    if type(x) is F:return x
     if isinstance(x,bool): raise ValueError('boolean is not a coordinate')
     return F(str(x))
 def sub(a,b): return tuple(x-y for x,y in zip(a,b))
@@ -29,6 +29,26 @@ def parse_exact(path):
         if len(v)!=4:raise ValueError('bad row')
         rows.append((int(c),*map(q,v)))
     return rows
+
+def _overlapping_boxes(seg):
+    """Exact rank sweep. A tied endpoint remains active for contact checks."""
+    ranks = [
+        {x: i for i, x in enumerate(sorted({p[axis] for _, a, b in seg for p in (a, b)}))}
+        for axis in (0, 1)
+    ]
+    boxes = []
+    for i, (_, a, b) in enumerate(seg):
+        x, u = sorted((ranks[0][a[0]], ranks[0][b[0]]))
+        y, v = sorted((ranks[1][a[1]], ranks[1][b[1]]))
+        boxes.append((x, u, y, v, i))
+    active = []
+    for x, u, y, v, i in sorted(boxes):
+        active = [box for box in active if box[0] >= x]
+        for _, lo, hi, j in active:
+            if lo <= v and hi >= y:
+                yield (i, j) if i < j else (j, i)
+        active.append((u, y, v, i))
+
 
 def topology(rows):
     """Axis-aligned square; complete outer edge partition; exact planar embedding."""
@@ -61,8 +81,8 @@ def topology(rows):
         if not(x0<=p[0]<=x1 and y0<=p[1]<=y1):issues.append('vertex outside paper')
     for c,a,b in seg:
         if c!=1 and (a[0]==b[0] and a[0] in (x0,x1) or a[1]==b[1] and a[1] in (y0,y1)):issues.append('fold on boundary')
-    for (i,(_,a,b)),(j,(_,c,d)) in combinations(enumerate(seg),2):
-        if max(a[0],b[0])<min(c[0],d[0]) or max(c[0],d[0])<min(a[0],b[0]) or max(a[1],b[1])<min(c[1],d[1]) or max(c[1],d[1])<min(a[1],b[1]):continue
+    for i,j in _overlapping_boxes(seg):
+        _,a,b=seg[i]; _,c,d=seg[j]
         r,s=sub(b,a),sub(d,c); den=cross(r,s)
         if den:
             t=cross(sub(c,a),s)/den; u=cross(sub(c,a),r)/den

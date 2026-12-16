@@ -111,27 +111,38 @@ def exposed(f, seq, turns, step):
     xy, fields = algebra(f, seq[:step])
     polys = sh.set_precision([sh.Polygon(xy[ring]) for ring in f["FV"]], 1e-7)
     tree = sh.STRtree(polys)
-    directions = {i: t["direction"] for t in turns for i in t["faces"]}
-    count = 0
-    for i, d in directions.items():
-        for j in tree.query(polys[i]):
-            if directions.get(j) == d:
-                continue
-            region = polys[i].intersection(polys[j])
-            if region.area < 1e-7:
-                continue
-            p = region.representative_point()
-            for z in fields:
-                dz = d * (z[i] - z[j])
-                if abs(dz @ [p.x, p.y, 1]) > 1e-6:
-                    break
-            coords = sh.get_coordinates(region)
-            require(
-                dz @ [p.x, p.y, 1] > 1e-6 and np.min(coords @ dz[:2] + dz[2]) >= -1e-5,
-                "return under another layer",
-            )
-            count += 1
-    return count
+    directions = np.zeros(len(polys), dtype=int)
+    for t in turns:
+        directions[t["faces"]] = t["direction"]
+    moving = np.flatnonzero(directions)
+    idx, j = tree.query(polys[moving])
+    i = moving[idx]
+    test = directions[i] != directions[j]
+    i, j = i[test], j[test]
+    regions = sh.intersection(polys[i], polys[j])
+    overlap = sh.area(regions) >= 1e-7
+    i, j, regions = i[overlap], j[overlap], regions[overlap]
+    if not len(i):
+        return 0
+    coords = sh.get_coordinates(sh.point_on_surface(regions))
+    p = np.c_[coords, np.ones(len(i))]
+    dz = np.zeros_like(p)
+    unresolved = np.ones(len(i), dtype=bool)
+    for z in fields:
+        dz[unresolved] = directions[i[unresolved], None] * (
+            z[i[unresolved]] - z[j[unresolved]]
+        )
+        h = np.einsum("ij,ij->i", dz, p)
+        unresolved = abs(h) <= 1e-6
+        if not unresolved.any():
+            break
+    points, idx = sh.get_coordinates(regions, return_index=True)
+    require(
+        np.all(h > 1e-6)
+        and np.min(np.einsum("ij,ij->i", points, dz[idx, :2]) + dz[idx, 2]) >= -1e-5,
+        "return under another layer",
+    )
+    return len(i)
 
 
 def mesh(source, folder, graph, timeout, key="mesh"):
@@ -217,7 +228,9 @@ def build(spec, returns, first, folder, source, timeout=12):
     from fan_motion import order, stages
 
     cut, confirm = pattern, verify
-    if "edge_fans" in spec:
+    if "spokes" in spec:
+        from spoke_fold import pattern as cut, confirm
+    elif "edge_fans" in spec:
         from needle import edge_pattern, edge_verify
 
         cut, confirm = edge_pattern, edge_verify

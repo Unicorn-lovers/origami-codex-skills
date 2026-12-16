@@ -41,6 +41,11 @@ if (process.argv[6] === "mesh") {
 if (graph.motion_orders) {
   const { SOLVER } = await import(pathToFileURL(path.join(root, "src", "solver.js")));
   const { M } = await import(pathToFileURL(path.join(root, "src", "math.js")));
+  // A complete motion orders every pair in every cell. Its directed tournament
+  // is transitive iff all out-degrees are distinct: remove the unique winner
+  // and repeat. This checks *all* triples, including the solver's implied ones,
+  // without the cubic enumeration. Incomplete orders still use propagation.
+  const { CON } = await import(pathToFileURL(path.join(root, "src", "constraints.js")));
   const init = SOLVER.EF_EA_Ff_BF_BI_2_BA0;
   SOLVER.EF_EA_Ff_BF_BI_2_BA0 = (ef, ea, flips, pairs, index) => {
     const orders = init(ef, ea, flips, pairs, index);
@@ -49,6 +54,23 @@ if (graph.motion_orders) {
       const side = higher < lower ? 1 : 2;
       if (i == null || (orders[i] && orders[i] !== side)) throw Error("Incompatible motion order");
       orders[i] = side;
+    }
+    if (orders.every(a => a === 1 || a === 2)) {
+      for (const faces of cell.CF) {
+        const wins = new Uint32Array(faces.length);
+        for (let i = 0; i < faces.length; i++) {
+          for (let j = 0; j < i; j++) {
+            const x = faces[i], y = faces[j];
+            const id = index.get(M.encode_order_pair([x, y]));
+            if (id == null || x === y) throw Error("Missing order in motion cell");
+            wins[(orders[id] === 1) === (x < y) ? i : j]++;
+          }
+        }
+        if (new Set(wins).size !== faces.length) throw Error("Cyclic motion order");
+      }
+      const unpack = SOLVER.unpack_cons;
+      SOLVER.unpack_cons = (constraints, type, ...rest) =>
+        type === CON.T.transitivity ? [] : unpack(constraints, type, ...rest);
     }
     return orders;
   };
