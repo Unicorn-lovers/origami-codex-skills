@@ -235,6 +235,30 @@ def _pose(q, joints, spine, arch, branches=()):
     return v
 
 
+def _hinge_pieces(poly, line):
+    """Retry a through-cut when its computed endpoint falls just inside a face."""
+    if not line.intersects(poly):
+        return [poly]
+    result = split(poly, line).geoms
+    if (
+        len(result) > 1
+        or line.intersection(poly).difference(poly.boundary).length < EPS
+    ):
+        return result
+    # Extend the splitter by one material-coordinate rounding unit only.
+    # Keep the original axis, eligibility masks and panel distance checks.
+    (x, y), (u, v) = line.coords
+    delta = 1e-8 / line.length
+    extended = LineString(
+        [
+            (x + (x - u) * delta, y + (y - v) * delta),
+            (u + (u - x) * delta, v + (v - y) * delta),
+        ]
+    )
+    retry = split(poly, extended).geoms
+    return retry if len(retry) > 1 else result
+
+
 def _patches(f, blades):
     for j, face in enumerate(f["FV"]):
         p, q = (
@@ -254,11 +278,7 @@ def _patches(f, blades):
             return p[0] + (p[k] - p[0]) * (x.conjugate() if flip else x)
 
         for line in blades:
-            pieces = [
-                r
-                for poly in pieces
-                for r in (split(poly, line).geoms if line.intersects(poly) else [poly])
-            ]
+            pieces = [r for poly in pieces for r in _hinge_pieces(poly, line)]
         for piece in pieces:
             xy = list(piece.exterior.coords)[:-1]
             uv = [(z.real, z.imag) for z in (local(complex(*v)) for v in xy)]

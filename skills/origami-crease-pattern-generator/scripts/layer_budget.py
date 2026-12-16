@@ -103,6 +103,11 @@ def inspect(folder: Path, subject: list, thin=None, allow=None):
     meta = report["material"]
     vertices = {tuple(v): p for v, p in zip(f["V"], f["Vf"], strict=True)}
 
+    if meta.get("edge_roots"):
+        from needle import boundary_roots
+
+        boundary_roots(f, meta, vertices)
+
     def vertex(v):
         # Intersections such as 131.01999999999998 are serialized at the
         # same precision as the CP. Never select a different nearby face.

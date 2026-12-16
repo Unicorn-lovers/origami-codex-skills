@@ -479,6 +479,14 @@ def make(item, b, path, source, timeout=12, thin=None, allow=None):
         row.update(
             **metrics, flat="verified", layer_budget=inspect(path, subject, thin, allow)
         )
+        row["body"] = list(r["body"])
+        row["retained_long"] = [
+            n
+            for (n, _, _, w, l), detail in zip(subject[4], metrics["part_details"])
+            if l >= 2 * w
+            and detail["within"]
+            and r["projected"][n]["length"] >= 2 * r["projected"][n]["width"]
+        ]
         stage = "finish"
         result = assembly(path, b, r) if "insets" in item else finish(path, b, r, 3)
         row["completed_groups"] = [x["tips"] for x in result.get("branches", [])]
@@ -517,10 +525,14 @@ def design(
     *,
     paired=False,
     distributed=False,
+    whole=False,
+    experience=(),
     insets=True,
     peak_limit=None,
     require_joint=False,
 ):
+    require(not experience or (whole and insets), "practice needs whole-sheet planning")
+    distributed = distributed or whole
     require(1 <= budget <= 30, "budget 1..30")
     if peak_limit is not None:
         require(
@@ -551,6 +563,11 @@ def design(
         from limb_plan import frontier, joint_hits, requests, select_motion
         from limb_plan import propose as distribute
 
+        if whole:
+            from sheet_plan import propose as distribute
+            from sheet_plan import select as select_motion
+
+            case["whole_sheet"] = True
         require(not paired, "choose a single allocation method")
         groups = requests(b)
         require(groups or not require_joint, "joint selection needs branch groups")
@@ -567,6 +584,10 @@ def design(
             )
         case.update(requested_groups=[g["tips"] for g in groups], local_returns=insets)
         proposals = distribute(b["subject"], thin, insets=insets, groups=groups)
+        if experience:
+            from sheet_plan import rehearse
+
+            proposals = rehearse(proposals, experience, peak_limit)
     else:
         proposals = propose(b["subject"], thin, paired=paired)
     case["paired_depths"] = paired
@@ -601,6 +622,12 @@ def design(
             case["common_best"] = case["best"]
             case["best"] = select_motion(case)
             case["pareto"] = frontier(case)
+            if (
+                whole
+                and case["best"] is not None
+                and case["best"] not in case["pareto"]
+            ):
+                case["pareto"].append(case["best"])
             completed = (
                 rows[case["best"]]["completed_groups"]
                 if case["best"] is not None
@@ -638,6 +665,10 @@ def design(
                 case["priorities"]["joint"] = select_motion(joint)
         save(out / "case.json", case)
     case["status"] = "verified" if case["best"] is not None else "unresolved"
+    if whole:
+        from needle import drills
+
+        case["practice"] = drills(case)
     save(out / "case.json", case)
     return case
 
@@ -647,6 +678,15 @@ if __name__ == "__main__":
     p.add_argument("name")
     p.add_argument("out", type=Path)
     p.add_argument("--brief", type=Path)
+    p.add_argument(
+        "--distributed", action="store_true", help="use the single-return-axis planner"
+    )
+    p.add_argument(
+        "--experience",
+        action="append",
+        type=Path,
+        help="one previous trial.json per option",
+    )
     p.add_argument("--paired", action="store_true")
     p.add_argument("--compare", action="store_true")
     p.add_argument("--common-width", action="store_true")
@@ -673,7 +713,9 @@ if __name__ == "__main__":
         a.budget,
         paired=a.paired,
         distributed=not (a.paired or a.common_width),
+        whole=not (a.paired or a.common_width or a.distributed or a.no_insets),
         insets=not a.no_insets,
+        experience=a.experience or (),
         peak_limit=a.peak_limit,
         require_joint=a.require_joint,
         **intent,

@@ -146,6 +146,10 @@ def _frame(f, meta, body):
         and vertices[tuple(clean(meta["anchors"][3]))] == clean(body),
         "ambiguous material or body frame",
     )
+    if meta.get("edge_roots"):
+        from needle import boundary_roots
+
+        boundary_roots(f, meta, vertices)
     return image, vertices, outline(dict(f, Vf=image))
 
 

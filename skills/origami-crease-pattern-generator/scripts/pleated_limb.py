@@ -42,7 +42,7 @@ def pattern(spec, returns):
         require(all(p["id"] in returns for p in group), "missing opposite return")
         offsets = returns[group[0]["id"]]
         require(
-            1 <= len(offsets) <= 5
+            1 <= len(offsets) <= 16
             and offsets == sorted(set(offsets))
             and all(returns.get(p["id"]) == offsets for p in group),
             "opposite or unordered returns",

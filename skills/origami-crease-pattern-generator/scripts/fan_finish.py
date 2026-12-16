@@ -75,7 +75,9 @@ def turns(r, tuck, rails):
         )
         d = ([w, h][i] if sign > 0 else 0) + sign * out
         x = p["at"]
-        a = p["width"] / 2
+        # The support can be much smaller than the original band, especially
+        # at a corner. A line beyond it may cut an unrelated folded fan.
+        a = r["projected"][name]["width"] / 2
         ops.append(
             {
                 "name": name,
@@ -103,7 +105,18 @@ def turns(r, tuck, rails):
                 and p["at"] == at
                 and p["width"] == width
             ]
-            require(parts, "band missing")
+            if not parts:
+                # A passive band may shorten the trunk, but cannot
+                # share its landing interval with a projected root.
+                require(
+                    at + width / 2 < (w, h)[axis]
+                    and all(
+                        abs(p["at"] - at) > (p["width"] + width) / 2
+                        for p in spec["parts"]
+                        if int(p["side"] in ("left", "right")) == axis
+                    ),
+                    "band missing",
+                )
             last = at + width / 2
             delta = (width - final) / 4
             for k in [-1, 1]:

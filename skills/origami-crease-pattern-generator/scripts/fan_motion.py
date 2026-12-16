@@ -78,14 +78,26 @@ def sweep(xy, axis, folds, t, sign=1, shortening=0, weights=None):
 
 
 def stages(spec, meta, first=0, returns=None):
+    if "edge_fans" in spec:
+        from needle import edge_stages
+
+        return edge_stages(spec, meta, first, returns or {})
     if returns:
         from inset_motion import inserts
 
         _, base = layout(spec)
-        seq = stages(spec, base, first)
-        require(seq[0][0] == first, "empty first bank")
-        for rank in range(max(map(len, returns.values()))):
-            seq.insert(1, (first, inserts(spec, meta, returns, first, rank)))
+        seq = []
+        # The second pass uses its own material stations. Its blade can
+        # cross a folded first bank only in the straight part of the run.
+        for axis, group in stages(spec, base, first):
+            seq.append((axis, group))
+            subset = {
+                p["id"]: returns[p["id"]]
+                for p in spec["parts"]
+                if p["id"] in returns and (p["side"] in ("left", "right")) == bool(axis)
+            }
+            for rank in reversed(range(max(map(len, subset.values()), default=0))):
+                seq.append((axis, inserts(spec, meta, subset, axis, rank)))
         return seq
     seq = []
     for axis in (first, 1 - first):
@@ -99,11 +111,12 @@ def motion(f, seq):
     xy = np.array(f["V"], float)
     levels = []
     shrink = 0
+    banks = {}
     for axis, g in seq:
         if isinstance(g, dict):
             from inset_motion import pinch
 
-            sample = pinch(f, xy, axis, g, seq[0][1][0])
+            sample = pinch(f, xy, axis, g, banks[axis])
             levels.append(sample)
             xy = sample(1)[:, :2]
             continue
@@ -111,6 +124,7 @@ def motion(f, seq):
         def sample(t, xy=xy, axis=axis, g=g, shrink=shrink):
             return sweep(xy, axis, g, t, shortening=shrink)
 
+        banks[axis] = g[0]
         count = len(xy)
 
         def factory(n=count):
@@ -353,7 +367,12 @@ def replay(folder, base_dir, first=0, samples=12):
     original = np.array(model["file_frames"][0]["vertices_coords"])
     faces = model["faces_vertices"]
     mat, parents = lift(raw, original, faces)
-    origin = np.array([*base["material"]["anchors"][0], 0])
+    origin = np.array([*base["material"]["anchors"][0], 0.0])
+    # The low edge may have returned along with the first corner fan.
+    # Use its closed location for the entire replay, including frame zero.
+    for axis, slots in enumerate(base["design"].get("edge_fans", [])):
+        if slots and slots[0][0] == -200:
+            origin[axis] -= 4 * slots[0][1]
     frames = []
     checks = []
     for step, ((axis, g), func) in enumerate(zip(seq, levels)):

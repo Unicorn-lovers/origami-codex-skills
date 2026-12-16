@@ -25,16 +25,17 @@ def inserts(spec, meta, returns, axis, rank):
         if name not in returns or len(returns[name]) <= rank:
             continue
         require(
-            part["side"] in banks and len(returns[name]) <= 3,
+            part["side"] in banks and len(returns[name]) <= 16,
             "return outside the first bank",
         )
         center = meta["parts"][name]["tip"][axis]
         a = returns[name][0]
         b = part["width"] / 2
         offsets = returns[name]
+        step = a if abs(center) == 200 else 2 * a
         require(
-            all(abs(k - (2 * j + 1) * a) < 1e-7 for j, k in enumerate(offsets))
-            and offsets[-1] < b <= offsets[-1] + 2 * a + 1e-7,
+            all(abs(k - (a + j * step)) < 1e-7 for j, k in enumerate(offsets))
+            and offsets[-1] < b <= offsets[-1] + step + 1e-7,
             "unsupported spacing",
         )
         groups[center] = (b, offsets[rank])
@@ -56,6 +57,8 @@ def pinch(f, xy, axis, g, slots):
             if abs(l - center + b) < 1e-6 and abs(h - center - b) < 1e-6
         )
         for side in (-1, 1):
+            if center == 200 * side:
+                continue  # The other half of a corner fan is off the sheet.
             x = (v[:, axis] - center) * side
             mask = (x >= a - 1e-7) & (x <= 2 * b - a + 1e-7)
             for s, d in zip((-1, 1), g["depth"]):
@@ -213,12 +216,17 @@ def witness(source, folder, geometry, above, marks, parity, timeout):
 def build(spec, returns, first, folder, source, timeout=12):
     from fan_motion import order, stages
 
-    graph, meta = pattern(spec, returns)
+    cut, confirm = pattern, verify
+    if "edge_fans" in spec:
+        from needle import edge_pattern, edge_verify
+
+        cut, confirm = edge_pattern, edge_verify
+    graph, meta = cut(spec, returns)
     seq = stages(spec, meta, first, returns)
     initial = mesh(source, folder, graph, timeout)
     above, marks, parity = order(initial, seq)
     cp, state = witness(source, folder, initial, above, marks, parity, timeout)
-    projected, outline, delta = verify(state["fold"], meta, spec, returns)
+    projected, outline, delta = confirm(state["fold"], meta, spec, returns)
     report = {
         "design": spec,
         "source_design": spec,
