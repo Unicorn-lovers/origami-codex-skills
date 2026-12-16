@@ -12,7 +12,7 @@ from pathlib import Path
 import shapely as sh
 from creative_design import load
 from edge_layers import AREA_EPS
-from field_design import SIZE, require
+from field_design import SIZE, clean, require
 from workshop_form import SIDES, check
 
 
@@ -102,7 +102,15 @@ def inspect(folder: Path, subject: list, thin=None, allow=None):
     )
     meta = report["material"]
     vertices = {tuple(v): p for v, p in zip(f["V"], f["Vf"], strict=True)}
-    a, b, d, e = [vertices[tuple(v)] for v in meta["anchors"]]
+
+    def vertex(v):
+        # Intersections such as 131.01999999999998 are serialized at the
+        # same precision as the CP. Never select a different nearby face.
+        key = tuple(v) if tuple(v) in vertices else tuple(clean(v))
+        require(key in vertices, "missing material vertex")
+        return vertices[key]
+
+    a, b, d, e = map(vertex, meta["anchors"])
     w, h = meta["body"]
     sx, sy = math.copysign(1, b[0] - a[0]), math.copysign(1, d[1] - a[1])
     local = report.get("frame") == "Body top left, positive right and down"
@@ -142,7 +150,7 @@ def inspect(folder: Path, subject: list, thin=None, allow=None):
         source = meta["parts"][name]["roots"]
         require(
             all(
-                math.dist(p, vertices[tuple(v)]) < 1e-6
+                math.dist(p, vertex(v)) < 1e-6
                 for p, v in zip(roots, source, strict=True)
             ),
             "part root material differs",

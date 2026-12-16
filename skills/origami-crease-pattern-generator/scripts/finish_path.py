@@ -10,6 +10,7 @@ import numpy as np
 from articulate import _arch, _joints, _source, articulate
 from creative_design import load, save
 from field_design import require
+from shoulder import check
 
 TOL = 1e-6
 
@@ -64,6 +65,16 @@ def _operations(parts, anchors, summary):
         list(zip(commands, joints, strict=True))
     ):
         yield name, i, s, d, lo, hi, s * delta
+    for row in summary.get("branches", []):
+        yield (
+            row["id"],
+            row["normal"],
+            1,
+            row["offset"],
+            -math.inf,
+            math.inf,
+            row["degrees"],
+        )
     arch = summary["arch"]
     spine = _arch(anchors, parts, arch)
     for i, s, d, _ in spine:
@@ -84,12 +95,22 @@ def _trace(start, faces, ops, frames, steps):
     width = max(map(len, faces))
     indices = np.array([face + [face[0]] * (width - len(face)) for face in faces])
     xyz = start.copy()
-    for name, i, s, d, lo, hi, turn in ops:
-        t = 1 - i
+    for name, axis, s, d, lo, hi, turn in ops:
+        # A diagonal shoulder uses an orthonormal basis in the flat plane.
+        # Test the entire sweep in this frame, then return to material axes.
+        if isinstance(axis, list):
+            x, y = axis
+            basis = np.array([[x, y], [-y, x]])
+            i, t = 0, 1
+            original = start[:, :2] @ basis.T
+            xyz[:, :2] = xyz[:, :2] @ basis.T
+        else:
+            i, t = axis, 1 - axis
+            original = start
         active = (
-            (s * (start[:, i] - d) > TOL)
-            & (lo - TOL <= start[:, t])
-            & (start[:, t] <= hi + TOL)
+            (s * (original[:, i] - d) > TOL)
+            & (lo - TOL <= original[:, t])
+            & (original[:, t] <= hi + TOL)
         )
         move = active[indices].any(axis=1)
         u, v = indices[move], indices[~move]
@@ -125,10 +146,12 @@ def _trace(start, faces, ops, frames, steps):
         cs, sn = math.cos(angle), sign * math.sin(angle)
         xyz[ids, i] = d + dx * cs - z * sn
         xyz[ids, 2] = z * cs + dx * sn
+        if isinstance(axis, list):
+            xyz[:, :2] = xyz[:, :2] @ basis
         steps.append(
             {
                 "part": name,
-                "axis_index": i,
+                **({"normal": axis} if isinstance(axis, list) else {"axis_index": i}),
                 "at": d,
                 "degrees_in_axis_z": turn,
                 "moving_faces": np.flatnonzero(move).tolist(),
@@ -148,7 +171,13 @@ def trace(folder, pose=None):
     # Do not certify a file merely because it repeats the source CP hash.
     with TemporaryDirectory() as tmp:
         copy = Path(tmp) / "recheck.fold"
-        articulate(folder, summary["profile"], copy, arch=summary["arch"])
+        articulate(
+            folder,
+            summary["profile"],
+            copy,
+            arch=summary["arch"],
+            shoulders=summary.get("shoulders"),
+        )
         require(load(copy) == model, "pose or material correspondence changed")
     start = _paper(model, f)
     steps = []
@@ -167,6 +196,8 @@ def trace(folder, pose=None):
         end = _trace(start, model["faces_vertices"], ops, frames, steps)
         error = float(np.max(abs(end - np.array(model["vertices_coords"]))))
         require(error < TOL, "missed target")
+        if summary.get("branches"):
+            report["branches"] = check(summary["branches"], steps, model)
         report.update(finish="separated", max_final_error=error)
     except ValueError as e:
         report["reason"] = str(e)

@@ -77,7 +77,16 @@ def sweep(xy, axis, folds, t, sign=1, shortening=0, weights=None):
     return q
 
 
-def stages(spec, meta, first=0):
+def stages(spec, meta, first=0, returns=None):
+    if returns:
+        from inset_motion import inserts
+
+        _, base = layout(spec)
+        seq = stages(spec, base, first)
+        require(seq[0][0] == first, "empty first bank")
+        for rank in range(max(map(len, returns.values()))):
+            seq.insert(1, (first, inserts(spec, meta, returns, first, rank)))
+        return seq
     seq = []
     for axis in (first, 1 - first):
         f = bands(spec, meta, axis)
@@ -91,6 +100,13 @@ def motion(f, seq):
     levels = []
     shrink = 0
     for axis, g in seq:
+        if isinstance(g, dict):
+            from inset_motion import pinch
+
+            sample = pinch(f, xy, axis, g, seq[0][1][0])
+            levels.append(sample)
+            xy = sample(1)[:, :2]
+            continue
 
         def sample(t, xy=xy, axis=axis, g=g, shrink=shrink):
             return sweep(xy, axis, g, t, shortening=shrink)
@@ -118,11 +134,12 @@ def algebra(f, seq):
         # Derivative with respect to 1/u at closure, u=tan(phi/2).
         z = sum(2 * k * block[1][:, 2] for k, block in level.weights.items())
         planes = []
+        projected = level(1)
         for face in f["FV"]:
             a = np.c_[end[face], np.ones(len(face))]
             side = (
                 1
-                if Polygon(level(1)[face, :2]).exterior.is_ccw
+                if Polygon(projected[face, :2]).exterior.is_ccw
                 == Polygon(end[face]).exterior.is_ccw
                 else -1
             )
@@ -308,7 +325,7 @@ def replay(folder, base_dir, first=0, samples=12):
         steps["finish"] == "separated" and steps["cp_sha256"] == digest,
         "unresolved finishing turns",
     )
-    seq = stages(base["design"], base["material"], first)
+    seq = stages(base["design"], base["material"], first, base.get("returns"))
     raw_state = checked_order(base_dir, seq)
     raw = raw_state["fold"]
     require(
@@ -339,9 +356,21 @@ def replay(folder, base_dir, first=0, samples=12):
     origin = np.array([*base["material"]["anchors"][0], 0])
     frames = []
     checks = []
-    for (axis, g), func in zip(seq, levels):
+    for step, ((axis, g), func) in enumerate(zip(seq, levels)):
         check = triple_test(func, raw["FV"])
-        checks.append(dict(axis="xy"[axis], stations=g[0], margins=g[1], **check))
+        if hasattr(func, "turns"):
+            from inset_motion import exposed
+
+            count = exposed(raw, seq, func.turns, step)
+            for turn in func.turns:
+                mask = set(turn.pop("faces"))
+                turn["moving_faces"] = [j for j, p in enumerate(parents) if p in mask]
+                turn["path_axis_at"] = float(turn["axis_at"] - origin[axis])
+            checks.append(
+                dict(axis="xy"[axis], insets=func.turns, exposure_pairs=count, **check)
+            )
+        else:
+            checks.append(dict(axis="xy"[axis], stations=g[0], margins=g[1], **check))
         save(folder / "intervals.json", checks)
         require(not check["unresolved"], "continuous separation unresolved")
         for k in range(1, samples + 1):
@@ -349,10 +378,9 @@ def replay(folder, base_dir, first=0, samples=12):
             hit = screen(points, raw["FV"])
             require(not hit, f"transverse contact {hit[:1]} at {k}/{samples}")
             frames.append(mat @ points - origin)
-        checks[-1].update(
-            strip_signs=[(-1) ** i for i in range(len(g[0]))],
-            closed=handling(frames[-1], faces, original),
-        )
+        if not hasattr(func, "turns"):
+            checks[-1]["strip_signs"] = [(-1) ** i for i in range(len(g[0]))]
+        checks[-1]["closed"] = handling(frames[-1], faces, original)
     xy = mat @ plane(raw, base["material"])
     require(
         np.max(abs(frames[-1] - np.c_[xy, np.zeros(len(xy))])) < 1e-6,

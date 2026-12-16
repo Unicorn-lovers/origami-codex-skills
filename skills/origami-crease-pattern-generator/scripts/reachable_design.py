@@ -392,6 +392,46 @@ def propose(subject, thin=None, *, paired=False):
                 break
 
 
+def assembly(path, b, r):
+    """Keep unachieved groups explicit even if a reduced pose is reachable."""
+    from create_origami import aim
+    from limb_plan import requests
+    from shoulder import finish as carry
+    from shoulder import plan as shoulder_plan
+
+    req = requests(b)
+    attempts = []
+    if req:
+        targets = aim(path, b["profile"], None, b.get("z_gt"))
+        for count in range(len(req), 0, -1):
+            for subset in combinations(req, count):
+                if len(attempts) >= 12:
+                    break
+                w, h = r["body"]
+                try:
+                    shoulder_plan(
+                        [(0, 0), (w, 0), (0, h), (w, h)],
+                        r["projected"],
+                        subset,
+                        targets,
+                    )
+                except ValueError as exc:
+                    attempts.append({"shoulders": list(subset), "reason": str(exc)})
+                    continue
+                for factor in (1, 0.45):
+                    chosen = [dict(x, degrees=x["degrees"] * factor) for x in subset]
+                    try:
+                        result = carry(path, dict(b, profile=targets, shoulders=chosen))
+                    except FAILURES as exc:
+                        attempts.append({"shoulders": chosen, "reason": str(exc)})
+                    else:
+                        result["previous"] = attempts
+                        return result
+    result = finish(path, b, r, 3)
+    result["previous"] = attempts
+    return result
+
+
 def make(item, b, path, source, timeout=12, thin=None, allow=None):
     subject = b["subject"]
     path = Path(path)
@@ -410,11 +450,28 @@ def make(item, b, path, source, timeout=12, thin=None, allow=None):
     )
     stage = "base"
     try:
-        r = configure(item["spec"], base, source, first=item["first"], timeout=timeout)
+        if "insets" in item:
+            from inset_motion import build
+
+            r = build(
+                item["spec"], item["insets"], item["first"], base, source, timeout
+            )
+        else:
+            r = configure(
+                item["spec"], base, source, first=item["first"], timeout=timeout
+            )
         require(not r["order_errors"], "layer witness disagrees with collapse")
         stage = "packet"
         if extra:
-            r = refine(base, path, source, item["tuck"], item["rails"], timeout)
+            r = refine(
+                base,
+                path,
+                source,
+                item["tuck"],
+                item["rails"],
+                timeout,
+                directed="insets" in item,
+            )
         require(
             set(r["projected"]) == {p[0] for p in subject[4]}, "lost requested part"
         )
@@ -423,7 +480,8 @@ def make(item, b, path, source, timeout=12, thin=None, allow=None):
             **metrics, flat="verified", layer_budget=inspect(path, subject, thin, allow)
         )
         stage = "finish"
-        result = finish(path, b, r, 3)
+        result = assembly(path, b, r) if "insets" in item else finish(path, b, r, 3)
+        row["completed_groups"] = [x["tips"] for x in result.get("branches", [])]
         save(path / "finish.json", result)
         require(
             result.get("sweep", {}).get("status") == "separated",
@@ -435,6 +493,10 @@ def make(item, b, path, source, timeout=12, thin=None, allow=None):
             status="verified",
             motion=proof["motion"],
             frames=proof["frames"],
+            intermediate_peak=max(
+                step["closed"]["peak"]
+                for step in proof["fan_passes"] + proof["packet_turns"]
+            ),
             max_distance_error=proof["max_distance_error"],
         )
     except FAILURES as exc:
@@ -445,9 +507,30 @@ def make(item, b, path, source, timeout=12, thin=None, allow=None):
 
 
 def design(
-    b, out, source, budget=3, timeout=12, thin=None, allow=None, *, paired=False
+    b,
+    out,
+    source,
+    budget=3,
+    timeout=12,
+    thin=None,
+    allow=None,
+    *,
+    paired=False,
+    distributed=False,
+    insets=True,
+    peak_limit=None,
+    require_joint=False,
 ):
     require(1 <= budget <= 30, "budget 1..30")
+    if peak_limit is not None:
+        require(
+            distributed and type(peak_limit) is int and peak_limit > 0,
+            "positive peak limit requires distributed planning",
+        )
+    require(
+        not require_joint or distributed,
+        "joint selection requires distributed planning",
+    )
     source = verify_flat(Path(source))
     out = Path(out)
     out.mkdir(parents=True)
@@ -464,7 +547,28 @@ def design(
     check(b["subject"])
     names = {r[0] for r in b["subject"][4]}
     require((set(thin or ()) | set(allow or ())) <= names, "unknown part")
-    proposals = propose(b["subject"], thin, paired=paired)
+    if distributed:
+        from limb_plan import frontier, joint_hits, requests, select_motion
+        from limb_plan import propose as distribute
+
+        require(not paired, "choose a single allocation method")
+        groups = requests(b)
+        require(groups or not require_joint, "joint selection needs branch groups")
+        if groups:
+            require(
+                len({frozenset(g["tips"]) for g in groups}) == len(groups),
+                "duplicate group",
+            )
+        case.update(peak_limit=peak_limit, require_joint=require_joint)
+        for g in groups:
+            require(
+                len(set(g["tips"])) == len(g["tips"]) >= 2 and set(g["tips"]) <= names,
+                "unknown or repeated tip",
+            )
+        case.update(requested_groups=[g["tips"] for g in groups], local_returns=insets)
+        proposals = distribute(b["subject"], thin, insets=insets, groups=groups)
+    else:
+        proposals = propose(b["subject"], thin, paired=paired)
     case["paired_depths"] = paired
     retry = None
     for i in range(budget):
@@ -475,7 +579,7 @@ def design(
             case["planning_s"] = time.monotonic() - start
         row = make(item, b, out / f"trial-{i}", source, timeout, thin, allow)
         retry = None
-        if row["status"] != "verified" and "repair" not in row:
+        if not distributed and row["status"] != "verified" and "repair" not in row:
             if (
                 row["stage"] == "base"
                 and len({v["side"] in ("left", "right") for v in item["spec"]["parts"]})
@@ -492,6 +596,19 @@ def design(
         row["finished_s"] = time.monotonic() - start
         rows.append(row)
         case["best"], case["pareto"] = _select(case, False)
+        if distributed:
+            row["fitted_branch_tips"] = joint_hits(row)
+            case["common_best"] = case["best"]
+            case["best"] = select_motion(case)
+            case["pareto"] = frontier(case)
+            completed = (
+                rows[case["best"]]["completed_groups"]
+                if case["best"] is not None
+                else []
+            )
+            case["unresolved_groups"] = [
+                g["tips"] for g in groups if g["tips"] not in completed
+            ]
         if case["pareto"]:
 
             def shape(k):
@@ -516,6 +633,9 @@ def design(
                 "light": min(case["pareto"], key=light),
                 "access": min(case["pareto"], key=handling_cost),
             }
+            if distributed and groups:
+                joint = dict(case, require_joint=True)
+                case["priorities"]["joint"] = select_motion(joint)
         save(out / "case.json", case)
     case["status"] = "verified" if case["best"] is not None else "unresolved"
     save(out / "case.json", case)
@@ -529,6 +649,14 @@ if __name__ == "__main__":
     p.add_argument("--brief", type=Path)
     p.add_argument("--paired", action="store_true")
     p.add_argument("--compare", action="store_true")
+    p.add_argument("--common-width", action="store_true")
+    p.add_argument("--no-insets", action="store_true")
+    p.add_argument("--peak-limit", type=int, help="maximum layers at every closed stop")
+    p.add_argument(
+        "--require-joint",
+        action="store_true",
+        help="require all branches and a fitted slender child",
+    )
     p.add_argument("--style", default="natural")
     p.add_argument("--family")
     p.add_argument("--flat-folder-dir", type=Path, required=True)
@@ -538,7 +666,18 @@ if __name__ == "__main__":
     require(b["subject"][1] == a.name, "title mismatch")
     path = a.out / "motion" if a.compare else a.out
     intent = {k: b[k] for k in ("thin", "allow") if k in b}
-    result = design(b, path, a.flat_folder_dir, a.budget, paired=a.paired, **intent)
+    result = design(
+        b,
+        path,
+        a.flat_folder_dir,
+        a.budget,
+        paired=a.paired,
+        distributed=not (a.paired or a.common_width),
+        insets=not a.no_insets,
+        peak_limit=a.peak_limit,
+        require_joint=a.require_joint,
+        **intent,
+    )
     if a.compare:
         from economy import plan
 

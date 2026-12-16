@@ -235,7 +235,7 @@ def correspondence(f, base, meta, ops):
     return higher, marks, end, parity
 
 
-def refine(base_dir, folder, source, tuck, rails, timeout=12):
+def refine(base_dir, folder, source, tuck, rails, timeout=12, *, directed=False):
     r = load(base_dir / "report.json")
     base = load(base_dir / "state.json")
     f = base["fold"]
@@ -246,31 +246,46 @@ def refine(base_dir, folder, source, tuck, rails, timeout=12):
         for op in ops
     ]
     graph = pull(f, plane(f, meta), lines)
-    sample = solve(source, folder, "overlay", graph, timeout=timeout, fine=True)
-    f = sample["fold"]
-    _, marks, _, _ = correspondence(f, base, meta, ops)
-    fixed = Graph()
-    for (a, b), m in zip(f["EV"], marks):
-        fixed.add(clean(f["V"][a]), clean(f["V"][b]), m)
-    cp, state = fixed_state(fixed.fold(), folder, source, timeout=timeout, fine=True)
-    layers = check_square(state)
-    f = state["fold"]
-    higher, marks, end, parity = correspondence(f, base, meta, ops)
-    inv = parity[0] != f["Ff"][0]
-    require(marks == f["EA"], "unexpected crease assignment")
-    if not all(higher(a, b) != inv for a, b, _ in state["orders"]):
-        graph = load(folder / "state.fold")
-        graph["motion_orders"] = [
-            (a, b) if higher(a, b) != inv else (b, a) for a, b, _ in state["orders"]
-        ]
-        state = solve(source, folder, "constrained", graph, timeout=timeout, fine=True)
-        require(
-            f == state["fold"]
-            and all(higher(a, b) != inv for a, b, _ in state["orders"]),
-            "different final layer order",
+    if directed:
+        from inset_motion import mesh, witness
+
+        sample = mesh(source, folder, graph, timeout)
+        higher, marks, _, parity = correspondence(sample["fold"], base, meta, ops)
+        above = {(a, b) if higher(a, b) else (b, a) for a, b, _ in sample["orders"]}
+        cp, state = witness(source, folder, sample, above, marks, parity, timeout)
+        layers = check_square(state)
+        f = state["fold"]
+        _, _, end, _ = correspondence(f, base, meta, ops)
+    else:
+        sample = solve(source, folder, "overlay", graph, timeout=timeout, fine=True)
+        f = sample["fold"]
+        _, marks, _, _ = correspondence(f, base, meta, ops)
+        fixed = Graph()
+        for (a, b), m in zip(f["EV"], marks):
+            fixed.add(clean(f["V"][a]), clean(f["V"][b]), m)
+        cp, state = fixed_state(
+            fixed.fold(), folder, source, timeout=timeout, fine=True
         )
         layers = check_square(state)
-        save(folder / "state.json", state)
+        f = state["fold"]
+        higher, marks, end, parity = correspondence(f, base, meta, ops)
+        inv = parity[0] != f["Ff"][0]
+        require(marks == f["EA"], "unexpected crease assignment")
+        if not all(higher(a, b) != inv for a, b, _ in state["orders"]):
+            graph = load(folder / "state.fold")
+            graph["motion_orders"] = [
+                (a, b) if higher(a, b) != inv else (b, a) for a, b, _ in state["orders"]
+            ]
+            state = solve(
+                source, folder, "constrained", graph, timeout=timeout, fine=True
+            )
+            require(
+                f == state["fold"]
+                and all(higher(a, b) != inv for a, b, _ in state["orders"]),
+                "different final layer order",
+            )
+            layers = check_square(state)
+            save(folder / "state.json", state)
     image, vertices, region = _frame(f, meta, body)
     require(np.max(abs(end - image)) < 1e-6, "different folded projection")
     parts = [

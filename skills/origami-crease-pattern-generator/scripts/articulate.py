@@ -36,6 +36,7 @@ from field_design import (
 )
 from shapely import LineString, Polygon, box, union_all
 from shapely.ops import split
+from shoulder import blade, lift, plan
 
 
 def _source(folder):
@@ -212,7 +213,7 @@ def _support(p, target, spine, arch):
     return ([[0, first]] if abs(first) > 1e-10 else []) + [[joint, second - first]]
 
 
-def _pose(q, joints, spine, arch):
+def _pose(q, joints, spine, arch, branches=()):
     # Accumulate the shortening and lift beyond each bend by the difference
     # in unit tangents. Tangential offset (including any swept tip) is fixed.
     v = [*q, 0.0]
@@ -224,6 +225,7 @@ def _pose(q, joints, spine, arch):
             v[i] += sign * run * (math.cos(a) - math.cos(slope))
             v[2] += run * (math.sin(a) - math.sin(slope))
             slope = a
+    v = lift(v, q, branches)
     for i, sign, d, _ in spine:
         if sign * (q[i] - d) > 0:
             a = math.radians(sign * arch[1] / sum(row[1] == sign for row in spine))
@@ -363,7 +365,7 @@ def _mesh(f, blades, pose):
     return model, worst
 
 
-def articulate(folder, profile, out, *, arch=None):
+def articulate(folder, profile, out, *, arch=None, shoulders=None):
     """Create a 3D FOLD without modifying or recertifying the flat design."""
     folder, out = Path(folder), Path(out)
     require(out.suffix == ".fold", "output must be a .fold")
@@ -379,10 +381,13 @@ def articulate(folder, profile, out, *, arch=None):
     joints = list(_joints(parts, resolved))
     require(joints or spine, "no bends")
 
-    def pose(q):
-        return _pose(q, joints, spine, arch)
+    branches = plan(anchors, parts, shoulders, resolved, spine) if shoulders else []
 
-    model, error = _mesh(f, [joint[-1] for joint in joints + spine], pose)
+    def pose(q):
+        return _pose(q, joints, spine, arch, branches)
+
+    blades = [joint[-1] for joint in joints + spine] + [blade(row) for row in branches]
+    model, error = _mesh(f, blades, pose)
     z = [v[2] for v in model["vertices_coords"]]
     end_edges = {k: list(map(pose, p["end"])) for k, p in parts.items()}
     for name, target in profile.items():
@@ -412,6 +417,8 @@ def articulate(folder, profile, out, *, arch=None):
         "max_distance_error": error,
         "scope": "Verified static flat input. Static pose checks panel distances, area and seams. Collision, folding sequence, thickness and real paper unverified.",
     }
+    if branches:
+        summary.update(shoulders=shoulders, branches=branches)
     if resolved != profile:
         summary["resolved"] = resolved
     model["articulate:pose"] = summary

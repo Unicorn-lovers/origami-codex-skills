@@ -32,6 +32,10 @@ const graph = JSON.parse(fs.readFileSync(input, "utf8"));
 graph.edges_assignment = graph.edges_assignment.map(m => m === "M" ? "V" : m === "V" ? "M" : m);
 const f = request("doc_type_side_2_fold", JSON.stringify(graph), "fold", true);
 const cell = request("get_cell");
+if (process.argv[6] === "mesh") {
+  fs.writeFileSync(output, JSON.stringify({fold: f, cell}), {flag:"wx"});
+  process.exit(0);
+}
 // Optional extra constraints supplied by a motion. Never relax a crease
 // assignment. The same propagation, consistency and layer checks still run.
 if (graph.motion_orders) {
