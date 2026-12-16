@@ -120,3 +120,48 @@ class ReturnedRays(unittest.TestCase):
         self.assertEqual(select(case), 3)
         self.assertEqual(select(case, seconds=12), 2)
         self.assertIsNone(select(case, seconds=5))
+
+    def test_compaction_protects_already_fitted_transverse_root(self):
+        from joint_plan import revise
+
+        tips = [
+            ["a", "L", 0.22, 6, 28],
+            ["b", "L", 0.51, 19, 20],
+            ["c", "L", 0.72, 16, 18],
+            ["d", "T", 0.25, 20, 16],
+        ]
+        b = {
+            "subject": ["study", "pair", 200, 140, tips],
+            "branches": [["a", "b", "c"], ["a", "b"]],
+            "arch": ["x", -16],
+        }
+        row = {
+            "method": "joint",
+            "spec": {
+                "parts": [
+                    {"id": "d", "side": "top", "at": 76, "width": 30, "length": 16}
+                ]
+            },
+            "retained_four": ["a"],
+            "retained_short": ["b"],
+            "completed_groups": b["branches"],
+            "status": "verified",
+            "spine": [{}],
+            "body": [300, 140],
+            "insets": {},
+            "rails": [],
+            "tuck": {},
+            "first": 1,
+            "banks": ["local", "mixed"],
+            "clearance": [[0, 0], [55, 100]],
+            "depths": [[16, 0], [21, 21]],
+            "part_details": [{"name": "d", "within": True}],
+        }
+        case = {"trials": [row]}
+        self.assertIsNone(revise(case, b))
+        row["part_details"][0]["within"] = False
+        retry = revise(case, b)
+        self.assertEqual(retry["parent"], 0)
+        self.assertLess(retry["body"][0], 300)
+        self.assertEqual(row["spec"]["parts"][0]["at"], 76)
+        self.assertIsNone(revise(case, dict(b, shoulders=retry["shoulders"])))

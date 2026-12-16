@@ -526,3 +526,90 @@ def select(case, seconds=None):
         key=lambda i: merit(case["trials"][i]),
         default=None,
     )
+
+
+def revise(case, brief):
+    """Shorten an overlong trunk without replacing a working nested strip.
+
+    Keep both fan banks and their taper sequence. If there is only one
+    transverse station, slide it in the free interval of the unfolded
+    trunk. A quarter of its half-width at each end is a placement margin,
+    not evidence that the resulting folded stack will clear the carrier.
+    """
+    from limb_plan import requests
+    from narrow_flap import tangent
+
+    if brief.get("shoulders") or not brief.get("arch"):
+        return None
+    groups = requests(brief)
+    ids = [set(g["tips"]) for g in groups]
+    if not any(a < b for a in ids for b in ids):
+        return None
+    goal = brief["subject"][2:4]
+    choices = []
+    for index, r in enumerate(case["trials"]):
+        if not eligible(case, r) or not r["retained_four"] or not r["retained_short"]:
+            continue
+        fit = overlap(goal, r["body"])
+        if len(r["completed_groups"]) == len(groups) and r["spine"] and fit >= 0.75:
+            return None
+        if r.get("method") != "joint" or r["rails"] or not r.get("clearance"):
+            continue
+        axis = 1 - r["first"]
+        span = r["body"][axis]
+        cross = [p for p in r["spec"]["parts"] if tangent(p["side"]) == axis]
+        if len({p["at"] for p in cross}) != 1 or any(
+            p["id"] in r["tuck"] for p in cross
+        ):
+            continue
+        lo, hi = [
+            ceil(max(d, c))
+            for d, c in zip(
+                r["depths"][1 - axis], r["clearance"][1 - axis], strict=True
+            )
+        ]
+        half = max(p["width"] / 2 for p in cross)
+        a = floor(min((span - goal[axis]) / 2, (span - lo - hi - 2.5 * half) / 3))
+        if a < 2:
+            continue
+        size = list(r["body"])
+        size[axis] -= 2 * a
+        if overlap(goal, size) <= fit:
+            continue
+        # The fold closes toward the low end. Keep the active station
+        # exactly between the landing and the far side's protected run.
+        at = round((lo + 3 * a + span - hi) / 2, 4)
+        wanted = {p[0]: p[2] for p in brief["subject"][4]}
+        matched = {p["name"] for p in r["part_details"] if p["within"]}
+        if any(
+            p["id"] in matched
+            and abs((at - 2 * a) / size[axis] - wanted[p["id"]]) > 0.08
+            for p in cross
+        ):
+            continue
+        item = {
+            k: r[k] for k in ("first", "insets", "tuck", "banks", "depths", "clearance")
+        }
+        parts = [dict(p, at=at) if p in cross else p for p in r["spec"]["parts"]]
+        item.update(
+            spec=dict(r["spec"], parts=parts),
+            body=size,
+            rails=[[axis, lo + 1.5 * a, 3 * a, a]],
+            method="joint",
+            parent=index,
+            priority="repair",
+            repair="shorten trunk and deepen nested hinges",
+            shoulders=reserve_depth(groups),
+        )
+        choices.append(
+            (len(r["retained_four"]), len(matched), overlap(goal, size), index, item)
+        )
+    return max(choices)[-1] if choices else None
+
+
+def reserve_depth(groups):
+    sets = [set(g["tips"]) for g in groups]
+    return [
+        dict(g, clearance_fraction=0.95 if any(t < ids for t in sets) else 0.8)
+        for g, ids in zip(groups, sets, strict=True)
+    ]

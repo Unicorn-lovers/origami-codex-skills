@@ -413,15 +413,9 @@ def assembly(path, b, r, *, relocate=False, joint=False):
                 if joint and any(child < parent for child in sets for parent in sets):
                     # Reserve the inner hinge on the actual moving panel,
                     # recomputing the available gap for each arch axis.
-                    yield [
-                        dict(
-                            g,
-                            clearance_fraction=0.95
-                            if any(t < ids for t in sets)
-                            else 0.8,
-                        )
-                        for g, ids in zip(req, sets, strict=True)
-                    ]
+                    from joint_plan import reserve_depth
+
+                    yield reserve_depth(req)
                 yield from shoulders(req, r["projected"], r["body"], targets)
             for count in range(len(req) - 1, 0, -1):
                 yield from combinations(req, count)
@@ -461,6 +455,8 @@ def assembly(path, b, r, *, relocate=False, joint=False):
 
 
 def make(item, b, path, source, timeout=12, thin=None, allow=None, *, joint=False):
+    if joint and item.get("shoulders") and not b.get("shoulders"):
+        b = dict(b, shoulders=item["shoulders"])
     subject = b["subject"]
     path = Path(path)
     path.mkdir(parents=True)
@@ -670,6 +666,10 @@ def design(
     case["paired_depths"] = paired
     retry = None
     for i in range(budget):
+        if joint and i == 3:
+            from joint_plan import revise
+
+            retry = revise(case, b)
         item = retry or next(proposals, None)
         if not item:
             break
