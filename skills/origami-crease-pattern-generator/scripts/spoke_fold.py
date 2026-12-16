@@ -12,6 +12,34 @@ from shapely import Polygon, box, union_all
 RAYS = {2: [0.25, 0.6], 2.5: [0.2, 0.6], 4: [0.125, 1 / 3, 9 / 16, 0.8]}
 
 
+def _narrow(g, pt, d, side, lip, slope):
+    """Trace a ray on both sides of a previously returned ridge."""
+
+    def line(x, y, a, b):
+        if abs(x - a) + abs(y - b) > 1e-7:
+            g.add(pt(side * x, y), pt(side * a, b))
+
+    # In the flattened half-wing let u measure transverse paper and v
+    # distance from the tip. The two preimages of the ray are u = s*v
+    # and u = 2*lip - s*v. Clip each at u=v, u+v=2*d and the ridge.
+    for u, m in [(0, slope), (2 * lip, -slope)]:
+        start = u / (1 - m)
+        stop = lip / slope
+        elbow = min(stop, (2 * d - u) / (1 + m))
+        if start > d + 1e-7:
+            # The second branch meets the ridge behind the shoulder.
+            # There is no image of this segment on the diagonal margin.
+            seam = (d - u) / m
+            line(d, seam, lip, stop)
+            line(d, seam, 2 * d - lip, stop)
+            continue
+        line(start, start, lip, stop)
+        line(start, start, elbow, u + m * elbow)
+        if stop > d:
+            line(2 * d - u - m * d, d, 2 * d - u - m * elbow, 2 * d - elbow)
+            line(2 * d - u - m * d, d, 2 * d - lip, stop)
+
+
 def pattern(spec, returns):
     from needle import edge_pattern
     from pleated_limb import pattern as plain
@@ -36,7 +64,12 @@ def pattern(spec, returns):
         e = tip[1 - axis]
         sign = 1 if e < 0 else -1
         require(
-            d == p["width"] / 2 and abs(c) < 200 and k not in returns,
+            d == p["width"] / 2
+            and abs(c) < 200
+            and (
+                k not in returns
+                or (len(returns[k]) == 1 and d / 2 <= returns[k][0] < d)
+            ),
             "need a free 45 degree ridge",
         )
         slopes = spec["spokes"][k]
@@ -51,10 +84,14 @@ def pattern(spec, returns):
             q = [c + u, e + sign * v]
             return clean(q[::-1] if axis else q)
 
-        runs = [round(d / s, 7) for s in slopes]
-        require(all(d < v <= 400 - d for v in runs), "spoke leaves the free ridge")
+        lip = returns[k][0] if k in returns else d
+        runs = [round(lip / s, 7) for s in slopes]
+        require(all(lip < v <= 400 - d for v in runs), "spoke leaves the free ridge")
         for side in (-1, 1):
             for v in runs:
+                if lip < d:
+                    _narrow(g, pt, d, side, lip, lip / v)
+                    continue
                 g.add(pt(0, 0), pt(side * d, v))
                 u = 2 * d * v / (v + d)
                 elbow = pt(side * u, 2 * d - u)
@@ -65,7 +102,9 @@ def pattern(spec, returns):
         roots = [pt(side * d * slopes[0], d) for side in (-1, 1)]
         anchors.extend(roots)
         meta["parts"][k]["roots"] = roots
-        ribs.append({"name": k, "axis": axis, "c": c, "b": d, "e": e, "runs": runs})
+        ribs.append(
+            {"name": k, "axis": axis, "c": c, "b": d, "e": e, "runs": runs, "lip": lip}
+        )
     require(len(ribs) == len(spec["spokes"]), "unknown spoke")
     meta.update(spoke_roots=anchors, ribs=ribs)
     return g.fold(), meta
@@ -134,11 +173,10 @@ def stages(spec, meta, first, returns):
 
     seq = []
     raw = {k: v for k, v in spec.items() if k != "spokes"}
-    for axis, g in plain(
-        raw, meta if "edge_fans" in spec else layout(raw)[1], first, returns
-    ):
+    base = plain(raw, meta if "edge_fans" in spec else layout(raw)[1], first, returns)
+    for k, (axis, g) in enumerate(base):
         seq.append((axis, g))
-        if isinstance(g, dict):
+        if k + 1 < len(base) and base[k + 1][0] == axis:
             continue
         rows = [p for p in meta["ribs"] if p["axis"] == axis]
         for rank in reversed(range(max((len(p["runs"]) for p in rows), default=0))):
@@ -165,6 +203,7 @@ def turn(f, xy, axis, g, slots):
     turns = []
     for rib in g["spokes"]:
         c, b, e, h = (rib[k] for k in ("c", "b", "e", "run"))
+        lip = rib.get("lip", b)
         j = next(
             j
             for j, (l, r) in enumerate(slots)
@@ -179,14 +218,15 @@ def turn(f, xy, axis, g, slots):
         for side in [-1, 1]:
             x = side * (raw[:, axis] - c)
             y = sign * (raw[:, 1 - axis] - e)
-            r = np.minimum(x, 2 * b - x)
-            mask = (
-                (r >= b / h * y - 1e-6)
-                & (y >= b / h * x - 1e-6)
-                & ((2 * b - x) >= b / h * (2 * b - y) - 1e-6)
-            )
+            # Inverse charts of the 45-degree flap and its parallel return.
+            inside = (x >= -1e-7) & (x <= 2 * b + 1e-7)
+            inner = (x <= b) & (x <= y)
+            edge = (y <= x) & (x + y <= 2 * b)
+            u = np.where(inner, x, np.where(edge, y, 2 * b - x))
+            v = np.where(inner, y, np.where(edge, x, b + abs(y - b)))
+            mask = inside & (np.minimum(u, 2 * lip - u) >= v * lip / h - 1e-6)
             # In the collapsed frame the ridge reverses the tangential axis.
-            n = np.array([-side * h, -sign * b]) / math.hypot(h, b)
+            n = np.array([-side * h, -sign * lip]) / math.hypot(h, lip)
             if axis:
                 n = n[::-1]
             dist = (xy - tip) @ n
@@ -215,9 +255,9 @@ def turn(f, xy, axis, g, slots):
                         (
                             tip
                             + np.array(
-                                [-side * b, sign * h]
+                                [-side * lip, sign * h]
                                 if not axis
-                                else [sign * h, -side * b]
+                                else [sign * h, -side * lip]
                             )
                         ).tolist(),
                     ],

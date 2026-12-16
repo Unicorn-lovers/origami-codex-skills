@@ -191,21 +191,36 @@ def check(branches, steps, model):
     return report
 
 
-def finish(folder, b):
+def finish(folder, b, *, joint=False):
     """Write a checked pose, turn list and frame sequence for a solved flat base."""
     from articulate import articulate
     from finish_path import trace
 
     folder = Path(folder)
     requests = b.get("shoulders")
-    require(requests, "no shoulders requested")
+    require(requests or joint, "no shoulders requested")
+    arches = []
+    if b.get("arch"):
+        requested = b["arch"]
+        if not requests and len(requested) == 2:
+            requested = [*requested, 3]  # Standard unbranched body.
+        arches.append(requested)
+        if joint and not b.get("lock_axis") and requested[0] in ("x", "y"):
+            # Keep the rise and rib count. The perpendicular panel may leave
+            # every shoulder intact where the requested line cuts a carrier.
+            arches.append(["y" if requested[0] == "x" else "x", *requested[1:]])
     attempts = []
-    for arch in [b["arch"], None] if b.get("arch") else [None]:
+    for arch in [*arches, None]:
         with TemporaryDirectory() as tmp:
             pose = Path(tmp) / "pose.fold"
             try:
+                profile = b["profile"]
+                if not requests and b.get("z_gt"):
+                    from create_origami import aim
+
+                    profile = aim(folder, profile, arch, b["z_gt"])
                 summary = articulate(
-                    folder, b["profile"], pose, arch=arch, shoulders=requests
+                    folder, profile, pose, arch=arch, shoulders=requests
                 )
                 path = trace(folder, pose)
                 require(path["finish"] == "separated", path.get("reason"))
@@ -228,7 +243,7 @@ def finish(folder, b):
                 "status": "static",
                 "pose": summary,
                 "attempts": attempts,
-                "branches": path["branches"],
+                "branches": path["branches"] if requests else [],
                 "sweep": {"status": path["finish"], "turns": len(path["operations"])},
             }
     raise ValueError(f"shoulders unresolved: {attempts}")

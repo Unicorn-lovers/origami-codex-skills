@@ -3,6 +3,7 @@
 import hashlib
 
 import numpy as np
+import shapely as sh
 from branch_fold import align, pull
 from creative_design import load, save
 from edge_layers import check_square
@@ -18,26 +19,30 @@ def plane(f, meta):
     )
 
 
+def panels(points, faces):
+    """Build one polygon per material ring, preserving face and vertex order."""
+    indices = np.repeat(np.arange(len(faces)), list(map(len, faces)))
+    return sh.polygons(sh.linearrings(points[np.concatenate(faces)], indices=indices))
+
+
 def lift(old, points, faces):
     """Locate the unique material parent and barycentric map of every new vertex."""
     from scipy.sparse import csr_matrix
     from shapely import STRtree
 
     raw = np.array(old["V"], float)
-    tree = STRtree([Polygon(raw[f]) for f in old["FV"]])
+    tree = STRtree(panels(raw, old["FV"]))
+    regions = panels(points, faces)
+    i, j = tree.query(sh.point_on_surface(regions), predicate="within")
+    require(np.array_equal(i, np.arange(len(faces))), "missing source face")
+    require(
+        np.all(sh.area(sh.difference(regions, tree.geometries[j])) < 1e-5),
+        "new face straddles an old crease",
+    )
+    parent = j.tolist()
     mapping = {}
     charts = {}
-    parent = []
-    for ids in faces:
-        region = Polygon(points[ids])
-        hits = tree.query(region.representative_point(), predicate="within")
-        require(len(hits) == 1, "missing source face")
-        j = int(hits[0])
-        require(
-            region.difference(tree.geometries[j]).area < 1e-5,
-            "new face straddles an old crease",
-        )
-        parent.append(j)
+    for ids, j in zip(faces, parent, strict=True):
         if j not in charts:
             face = old["FV"][j]
             tri = np.c_[raw[face], np.ones(len(face))]
@@ -191,13 +196,15 @@ def move(image, faces, ops):
                         (line + side * 500, lo),
                     ]
                 )
-                for j, f in enumerate(faces):
-                    if not mask[j]:
-                        q = xyz[f][:, [i, t]]
-                        require(
-                            Polygon(q).intersection(moving_cover).area < 1e-6,
-                            "tip obstructed",
-                        )
+                fixed_faces = [f for j, f in enumerate(faces) if not mask[j]]
+                if fixed_faces:
+                    stationary = panels(xyz[:, [i, t]], fixed_faces)
+                    require(
+                        np.all(
+                            sh.area(sh.intersection(stationary, moving_cover)) < 1e-6
+                        ),
+                        "tip obstructed",
+                    )
         for theta in np.linspace(0, np.pi, 5)[1:]:
             current = xyz.copy()
             current[ids, i] = line + side * distance * np.cos(theta)
@@ -215,18 +222,19 @@ def move(image, faces, ops):
 def correspondence(f, base, meta, ops):
     old = base["fold"]
     mat, parents = lift(old, np.asarray(f["V"]), f["FV"])
-    xy = mat @ plane(old, meta)
+    image = np.asarray(plane(old, meta))
+    xy = mat @ image
     end, masks, _, _ = move(xy, f["FV"], ops)
-    parity = [
-        Polygon(end[face]).exterior.is_ccw
-        != Polygon(np.array(f["V"])[face]).exterior.is_ccw
-        for face in f["FV"]
-    ]
+
+    def winding(points):
+        return sh.is_ccw(sh.get_exterior_ring(panels(points, f["FV"])))
+
+    parity = (winding(end) != winding(np.asarray(f["V"]))).tolist()
     # Reorient the solver's order to the folded view with the body axes positive.
-    raw = [Polygon(np.array(old["V"])[face]) for face in old["FV"]]
-    image = np.array(plane(old, meta))
+    first = old["FV"][0]
     invert = (
-        Polygon(image[old["FV"][0]]).exterior.is_ccw != raw[0].exterior.is_ccw
+        Polygon(image[first]).exterior.is_ccw
+        != Polygon(np.asarray(old["V"])[first]).exterior.is_ccw
     ) != old["Ff"][0]
     above = {(b, a) if invert else (a, b) for a, b, _ in base["orders"]}
 

@@ -106,10 +106,11 @@ def pinch(f, xy, axis, g, slots):
 
 def exposed(f, seq, turns, step):
     """Check the open side on the actual overlap polygons at the first stop."""
+    from fan_finish import panels
     from fan_motion import algebra
 
     xy, fields = algebra(f, seq[:step])
-    polys = sh.set_precision([sh.Polygon(xy[ring]) for ring in f["FV"]], 1e-7)
+    polys = sh.set_precision(panels(xy, f["FV"]), 1e-7)
     tree = sh.STRtree(polys)
     directions = np.zeros(len(polys), dtype=int)
     for t in turns:
@@ -229,7 +230,8 @@ def build(spec, returns, first, folder, source, timeout=12):
 
     cut, confirm = pattern, verify
     if "spokes" in spec:
-        from spoke_fold import pattern as cut, confirm
+        from spoke_fold import confirm
+        from spoke_fold import pattern as cut
     elif "edge_fans" in spec:
         from needle import edge_pattern, edge_verify
 

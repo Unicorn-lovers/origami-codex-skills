@@ -98,3 +98,72 @@ class MotionChecks(unittest.TestCase):
             )
             self.assertNotEqual(failed.returncode, 0)
             self.assertIn("Cyclic motion order", failed.stderr)
+
+    def test_collinear_spoke_joint_preserves_covered_area(self):
+        import numpy as np
+        from fan_motion import handling
+        from shapely import Polygon
+
+        # The triangle returns along a subsegment of the trapezoid's left edge.
+        # Sampling the resulting, almost-zero-width GEOS spike used to assign
+        # an entire cell to the wrong stack.
+        a, b, c = (81.285, 229), (77.91, 215.5), (79.26, 220.9)
+        cap = [a, b, (90, 215.5), (90, 229)]
+        flap = [c, a, (90, 215.5)]
+        height = 400 - (Polygon(cap).area + Polygon(flap).area) / 400
+        vertices = np.array(cap + flap + [(0, 0), (400, 0), (400, height), (0, height)])
+        faces = [[0, 1, 2, 3], [4, 5, 6], [7, 8, 9, 10]]
+        self.assertEqual(handling(vertices, faces, vertices)["peak"], 3)
+        with self.assertRaisesRegex(ValueError, "missing intermediate paper"):
+            handling(vertices, faces[1:], vertices)
+
+    def test_ulp_on_trunk_cannot_join_two_tips(self):
+        from math import nextafter
+
+        from narrow_flap import measure
+        from shapely import Polygon
+
+        x = 230.41
+        poly = Polygon(
+            [
+                (0, 0),
+                (x, 0),
+                (x, 10),
+                (x + 4, 12),
+                (x, 14),
+                (x, 20),
+                (x + 4, 22),
+                (x, 24),
+                (x, 30),
+                (0, 30),
+            ]
+        )
+        parts = [{"id": n, "length": 4, "side": "right"} for n in ("a", "b")]
+        material = {
+            n: {"roots": [(x, y), (x, y + 4)], "tip": (round(x + 4, 7), y + 2)}
+            for n, y in [("a", 10), ("b", 20)]
+        }
+        vertices = {p: p for p in poly.exterior.coords}
+        measured = measure(poly, [nextafter(x, 0), 30], parts, material, vertices)
+        self.assertEqual([m["length"] for m in measured.values()], [4, 4])
+        with self.assertRaisesRegex(ValueError, "merged or missing projection"):
+            measure(poly, [x - 1e-7, 30], parts, material, vertices)
+
+    def test_material_parents_must_be_unique_and_cover_entire_face(self):
+        import numpy as np
+        from fan_finish import lift
+
+        source = {
+            "V": [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1]],
+            "FV": [[0, 1, 4, 3], [1, 2, 5, 4]],
+        }
+        patch = np.array([[0.1, 0.1], [0.9, 0.1], [0.1, 0.8]])
+        faces = [[0, 1, 2]]
+        _, parents = lift(source, patch, faces)
+        self.assertEqual(parents, [0])
+        duplicated = {**source, "FV": [source["FV"][0]] * 2}
+        with self.assertRaisesRegex(ValueError, "missing source face"):
+            lift(duplicated, patch, faces)
+        patch[1, 0] = 1.1
+        with self.assertRaisesRegex(ValueError, "straddles"):
+            lift(source, patch, faces)

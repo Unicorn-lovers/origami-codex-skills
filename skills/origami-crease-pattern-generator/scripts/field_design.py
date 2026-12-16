@@ -163,7 +163,7 @@ def fan_grid(design, x, y, w, h, fan):
     return graph.fold(), {
         "parts": parts,
         "body": [w, h],
-        "anchors": [[x[0], y[0]], [x[-1], y[0]], [x[0], y[-1]], [x[-1], y[-1]]],
+        "anchors": [clean([x[i], y[j]]) for j in (0, -1) for i in (0, -1)],
     }
 
 

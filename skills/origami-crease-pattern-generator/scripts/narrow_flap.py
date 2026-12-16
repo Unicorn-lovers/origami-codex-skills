@@ -85,6 +85,9 @@ def pleated_outline(poly, axis, lo, hi):
 
 def measure(poly, body, parts, material, vertices):
     """Match each connected protrusion to its material roots and measure its support."""
+    # The outline and material roots already use the seven-place projection
+    # grid. A single ulp at the trunk edge can falsely join adjacent tips.
+    body = clean(body)
     trunk = box(0, 0, *body)
     regions = list(get_parts(poly.difference(trunk)))
     require(len(regions) == len(parts), "merged or missing projection")

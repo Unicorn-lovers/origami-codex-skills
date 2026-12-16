@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from creative_design import load, save
 from fan_motion import configure, replay
 from finish_path import trace
+from reachable_design import make
 from shoulder import _carrier, finish, plan
 
 ROOT = os.environ.get("FLAT_FOLDER_ROOT")
@@ -43,6 +44,45 @@ class Shoulder(unittest.TestCase):
         adjacency = {1: {0, 3}, 2: {0, 4}}
         with self.assertRaisesRegex(ValueError, "continuous strip"):
             _carrier([1, 2], {1, 2, 3, 4}, [{3}, {4}], adjacency)
+
+    @unittest.skipUnless(ROOT, "requires pinned Flat-Folder")
+    def test_orthogonal_arch_keeps_both_branches_and_records_actual_pose(self):
+        rows = [
+            [side + str(i), side, x / 320, 20, 10]
+            for side in "TB"
+            for i, x in enumerate([60, 240])
+        ]
+        parts = [
+            {
+                "id": name,
+                "side": "top" if side == "T" else "bottom",
+                "at": u * 320,
+                "width": w,
+                "length": length,
+            }
+            for name, side, u, w, length in rows
+        ]
+        b = {
+            "subject": ["study", "pairs", 320, 380, rows],
+            "profile": {name: [[0, 12]] for name, *_ in rows},
+            "arch": ["x", -12],
+            "branches": [["T0", "T1"], ["B0", "B1"]],
+        }
+        item = {"spec": {"parts": parts}, "first": 0, "tuck": {}, "rails": []}
+        with tempfile.TemporaryDirectory() as tmp:
+            for lock, expected in [(False, ["y", -12]), (True, None)]:
+                path = Path(tmp) / str(lock)
+                r = make(item, dict(b, lock_axis=lock), path, Path(ROOT), joint=True)
+                self.assertEqual(r["status"], "verified", r.get("reason"))
+                self.assertCountEqual(r["completed_groups"], b["branches"])
+                self.assertEqual(r["retained_short"], list(b["profile"]))
+                self.assertEqual(r["arch"], expected)
+                self.assertEqual(len(r["spine"]), 0 if lock else 2)
+                pose = load(path / "pose.fold")["articulate:pose"]
+                self.assertEqual(r["spine"], pose["body_turns"])
+                self.assertEqual(
+                    load(path / "finish.json")["attempts"][0]["arch"], b["arch"]
+                )
 
     @unittest.skipUnless(ROOT, "requires pinned Flat-Folder")
     def test_oblique_binary_branch_inside_opposed_triples(self):

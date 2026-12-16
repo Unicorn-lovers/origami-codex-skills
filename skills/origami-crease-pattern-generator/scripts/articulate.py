@@ -305,10 +305,27 @@ def _mesh(f, blades, pose):
     material, world, indices, faces, parents, normals = [], [], {}, [], [], []
     edges = defaultdict(list)
     worst = 0.0
+    seams = defaultdict(dict)
+    # The oblique frame in _source is stored to eleven decimal places.
+    resolution = 1e-11 if f.get("oblique") else 32 * math.ulp(HALF)
+    adjacent = {tuple(sorted(pair)) for pair in f["EF"] if len(pair) == 2}
     for j, uv, xy in _patches(f, blades):
         face = []
         for u, q in zip(uv, xy):
             key = tuple(round(v, 8) for v in u)
+            # Two inverse face maps can round the same blade crossing to
+            # opposite sides of a decimal tie. Share its existing key only
+            # across a source crease, with identical projected coordinates
+            # and a discrepancy bounded by the source chart resolution.
+            owners = seams[q]
+            for other, (point, canonical) in owners.items():
+                if (
+                    tuple(sorted((other, j))) in adjacent
+                    and math.dist(u, point) <= resolution
+                ):
+                    key = canonical
+                    break
+            owners[j] = (u, key)
             w = pose(q)
             if key not in indices:
                 indices[key] = len(material)

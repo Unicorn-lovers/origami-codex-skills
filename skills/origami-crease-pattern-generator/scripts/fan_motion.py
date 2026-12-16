@@ -12,7 +12,6 @@ from creative_design import load, save
 from dotfold import FLAT_REV
 from edge_layers import check_square
 from field_design import Graph, clean, fixed_state, require, solve
-from shapely import Polygon
 
 
 def bands(spec, meta, axis):
@@ -45,6 +44,7 @@ def sweep(xy, axis, folds, t, sign=1, shortening=0, weights=None):
     factors = []
     x, y = xy[:, axis], xy[:, 1 - axis]
     flips = np.ones(len(x)) * (-sign)
+    charts = []
     for j, (u, v) in enumerate(slots):
         b = (v - u) / 2
         k = beta(b, main)
@@ -57,6 +57,24 @@ def sweep(xy, axis, folds, t, sign=1, shortening=0, weights=None):
         factors = rate
         theta = 2 * math.atan2(t, k * (1 - t))
         amount = np.clip(x - u, 0, 2 * b)
+        # A spoke on a returned 45-degree ridge adds vertices inside the
+        # margin triangle with local corners (0,0), (b,b), (2b,0). Split
+        # their motion between the strip and the edge by affine weights,
+        # including the depth fields used by the continuous motion check.
+        offset = x - (u + v) / 2
+        for d, s in zip(depths, (-1, 1)):
+            if abs(d - b) > 1e-7:
+                continue
+            y0 = 200 - (shortening if s > 0 else 0) - s * y
+            a = np.abs(offset)
+            inside = (a > y0 + 1e-7) & (a < 2 * b - y0 - 1e-7)
+            if inside.any():
+                direction = np.sign(offset[inside])
+                reach = a[inside]
+                amount[inside] = b + direction * (reach + y0[inside]) / 2
+                charts.append(
+                    (s, inside, (reach - y0[inside]) / 2, sign * (-1) ** j * direction)
+                )
         q[:, axis] += (math.cos(theta) - 1) * amount
         q[:, 2] += sign * (-1) ** j * math.sin(theta) * amount
         if weights is not None:
@@ -69,6 +87,10 @@ def sweep(xy, axis, folds, t, sign=1, shortening=0, weights=None):
             delta = np.maximum(s * y - (200 - d - (shortening if s > 0 else 0)), 0) * (
                 flips != 0
             )
+            for bank, mask, reach, side in charts:
+                if bank == s:
+                    delta[mask] = reach
+                    flips[mask] = side
             phi = 2 * math.atan2(r * t, 1 - t)
             q[:, 1 - axis] += s * delta * (math.cos(phi) - 1)
             q[:, 2] += flips * delta * math.sin(phi)
@@ -180,14 +202,16 @@ def algebra(f, seq):
 
 
 def order(state, seq):
+    from fan_finish import panels
+
     f = state["fold"]
     end, depth = algebra(f, seq)
     material = np.asarray(f["V"])
-    polys = np.asarray([Polygon(end[face]) for face in f["FV"]])
-    parity = [
-        p.exterior.is_ccw != Polygon(material[face]).exterior.is_ccw
-        for p, face in zip(polys, f["FV"])
-    ]
+    polys = panels(end, f["FV"])
+    parity = (
+        sh.is_ccw(sh.get_exterior_ring(polys))
+        != sh.is_ccw(sh.get_exterior_ring(panels(material, f["FV"])))
+    ).tolist()
     above = set()
     # Batch exact same overlap and point-on-surface operations in GEOS.
     # At coincident faces use the first resolvable component, in closure order.
@@ -290,39 +314,67 @@ def handling(points, faces, original, moving=None):
     Independently polygonize the current material, not the final flat cells.
     A disk in the projection is a handling cue, not a model of a finger.
     """
-    import shapely as sh
-    from shapely.ops import polylabel
+    from fan_finish import panels
 
-    polys = sh.set_precision([Polygon(points[f, :2]) for f in faces], 1e-7)
+    polys = sh.set_precision(panels(points[:, :2], faces), 1e-7)
     boundaries = sh.union_all(sh.boundary(polys))
     cells = sh.get_parts(sh.polygonize(sh.get_parts(boundaries)))
     cells = cells[sh.area(cells) > 1e-5]
-    i, _j = sh.STRtree(polys).query(sh.point_on_surface(cells), predicate="within")
+    # At a collinear spoke junction the GEOS scan line can land on a
+    # near-zero-width spike, even outside the cell. Move the probe, never
+    # the boundary, and only if the new point is strictly farther inside.
+    probes = sh.point_on_surface(cells)
+    distance = sh.distance(probes, sh.boundary(cells))
+    suspect = np.flatnonzero(distance <= 1e-7)
+    if len(suspect):
+        regions = cells[suspect]
+        centers = sh.centroid(regions)
+        better = sh.within(centers, regions) & (
+            sh.distance(centers, sh.boundary(regions)) > distance[suspect]
+        )
+        probes[suspect[better]] = centers[better]
+    require(np.all(sh.within(probes, cells)), "ambiguous intermediate cell")
+    i, j = sh.STRtree(polys).query(probes, predicate="within")
     counts = np.bincount(i, minlength=len(cells))
-    require(abs(sh.area(cells) @ counts - 400**2) < 0.1, "missing intermediate paper")
+    areas = sh.area(cells)
+    require(abs(areas @ counts - 400**2) < 0.1, "missing intermediate paper")
+    # A loss on one face cannot be offset by counting another face twice.
+    covered = np.bincount(j, weights=areas[i], minlength=len(polys))
+    require(
+        np.sum(np.abs(covered - sh.area(polys))) < 0.1,
+        "intermediate face coverage differs",
+    )
     info = {"peak": int(max(counts))}
     if moving:
-        # Only the moving packet is exposed. The other layers directly under
-        # a return are not part of the grip.
-        cover = sh.union_all(polys[moving])
-        island = max(sh.get_parts(cover), key=lambda p: p.area)
-        center = polylabel(island, tolerance=0.25)
-        grip = np.array([center.x, center.y])
-        contacts = []
-        for fid in moving:
-            if not polys[fid].covers(center):
-                continue
-            ring = faces[fid]
-            mat = np.c_[points[ring, :2], np.ones(len(ring))]
-            inv = np.linalg.lstsq(mat, original[ring], rcond=None)[0]
-            contacts.append({"face": fid, "paper": (np.r_[grip, 1] @ inv).tolist()})
-        require(contacts, "no packet purchase")
-        info.update(
-            approach="+z",
-            xy=grip.tolist(),
-            radius=center.distance(island.boundary),
-            contacts=contacts,
-        )
+        info.update(_purchase(points, faces, original, moving, polys[moving]))
+    return info
+
+
+def _purchase(points, faces, original, moving, packet):
+    from shapely.ops import polylabel
+
+    info = {}
+    # Only the moving packet is exposed. The other layers directly under
+    # a return are not part of the grip.
+    cover = sh.union_all(packet)
+    island = max(sh.get_parts(cover), key=lambda p: p.area)
+    center = polylabel(island, tolerance=0.25)
+    grip = np.array([center.x, center.y])
+    contacts = []
+    for fid, poly in zip(moving, packet, strict=True):
+        if not poly.covers(center):
+            continue
+        ring = faces[fid]
+        mat = np.c_[points[ring, :2], np.ones(len(ring))]
+        inv = np.linalg.lstsq(mat, original[ring], rcond=None)[0]
+        contacts.append({"face": fid, "paper": (np.r_[grip, 1] @ inv).tolist()})
+    require(contacts, "no packet purchase")
+    info.update(
+        approach="+z",
+        xy=grip.tolist(),
+        radius=center.distance(island.boundary),
+        contacts=contacts,
+    )
     return info
 
 
@@ -345,7 +397,7 @@ def checked_order(base_dir, seq):
 def replay(folder, base_dir, first=0, samples=12):
     """Subdivide the source sheet just once and replay on those material IDs."""
     from articulate import _source
-    from fan_finish import lift, move, plane
+    from fan_finish import lift, move, panels, plane
     from finish_path import _paper
     from panel_contact import screen
     from sweep_check import triple_test
@@ -435,10 +487,19 @@ def replay(folder, base_dir, first=0, samples=12):
         "fan closure mismatch",
     )
     end, _, folds, turns = move(xy, faces, result.get("operations", []))
+    # Each turn starts at the previous validated stop with exactly the
+    # same face table. Reuse its full stack check, recompute the new grip.
+    start, closed = frames[-1], checks[-1]["closed"]
     for j, turn in enumerate(turns):
-        start = folds[4 * j - 1] if j else frames[-1]
-        turn["access"] = handling(start, faces, original, turn["moving_faces"])
-        turn["closed"] = handling(folds[4 * j + 3], faces, original)
+        moving = turn["moving_faces"]
+        turn["access"] = closed.copy()
+        if moving:
+            packet = sh.set_precision(
+                panels(start[:, :2], [faces[k] for k in moving]), 1e-7
+            )
+            turn["access"].update(_purchase(start, faces, original, moving, packet))
+        start = folds[4 * j + 3]
+        closed = turn["closed"] = handling(start, faces, original)
     frames += folds
     flat = _paper(model, f)
     require(

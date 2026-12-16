@@ -1,0 +1,122 @@
+"""The same strip carries a broad shoulder and a fine tip."""
+
+import os
+import sys
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+
+from fan_motion import sweep
+from reachable_design import make
+from spoke_fold import pattern
+
+ROOT = os.environ.get("FLAT_FOLDER_ROOT")
+
+
+class ReturnedRays(unittest.TestCase):
+    def test_margin_is_rigid_through_strip_sweep(self):
+        for side in (-1, 1):
+            for bank in (-1, 1):
+                xy = np.array(
+                    [[0, 200], [20, 180], [40, 200], [21, 190], [15, 190]], float
+                ) * [side, bank]
+                expected = np.linalg.norm(xy[:, None] - xy[None, :], axis=-1)
+                for axis in (0, 1):
+                    for t in (0.18, 0.5, 0.82, 1):
+                        q = sweep(
+                            xy[:, ::-1] if axis else xy,
+                            axis,
+                            ([(-20, 20)], [20, 20]),
+                            t,
+                        )
+                        distances = np.linalg.norm(q[:, None] - q[None, :], axis=-1)
+                        np.testing.assert_allclose(
+                            distances, expected, atol=1e-10, rtol=0
+                        )
+
+    @unittest.skipUnless(ROOT, "requires Flat-Folder")
+    def test_one_return_and_local_rays(self):
+        d = 24.75
+        parts = [
+            {"id": s, "side": s, "at": 150.5, "length": d, "width": 2 * d}
+            for s in ("top", "bottom")
+        ]
+        spec = {"parts": parts, "spokes": {"bottom": [0.125, 0.375, 2 / 3]}}
+        returns = {p["id"]: [0.75 * d] for p in parts}
+        _, meta = pattern(spec, returns)
+        self.assertEqual(meta["ribs"][0]["runs"][0], 6 * d)
+        rows = [["top", "T", 0.5, 1.5 * d, d], ["bottom", "B", 0.5, d / 4, d]]
+        brief = {
+            "subject": ["study", "paired", 301, 350, rows],
+            "profile": {k: [[0, 22], [0.59, -33]] for k in returns},
+            "arch": ["y", -16],
+        }
+        plan = {"spec": spec, "insets": returns, "first": 0, "tuck": {}, "rails": []}
+        with TemporaryDirectory() as tmp:
+            result = make(plan, brief, Path(tmp) / "pair", Path(ROOT), timeout=30)
+        self.assertEqual(result["status"], "verified", result.get("reason"))
+        self.assertTrue(all(p["within"] for p in result["part_details"]))
+        self.assertEqual(result["layer_budget"]["thin_peak"], 14)
+        self.assertEqual(max(result["intermediate_peak"], result["max_layers"]), 38)
+
+    def test_forecast_uses_returned_ridge_on_both_axes(self):
+        from joint_plan import OPEN_LIP, _banks
+
+        for i, sides in enumerate(("TB", "LR")):
+            goal = [
+                "study",
+                "pair",
+                220,
+                220,
+                [["s", sides[0], 0.48, 35, 24], ["t", sides[1], 0.51, 6, 26]],
+            ]
+            bank = next(
+                b
+                for b in _banks(goal, i)
+                if b.route.margins == (24.75, 24.75)
+                and b.route.wings[0].root == round(49.5 * OPEN_LIP, 7)
+                and "t" in b.rays
+            )
+            self.assertEqual(bank.widths["t"], 24.75 / 4)
+            self.assertGreater(bank.widths["s"], 30)
+            self.assertAlmostEqual(bank.clear[1], 24.75 * (OPEN_LIP * 8 - 1))
+
+    def test_selection_requires_one_replay(self):
+        from joint_plan import select
+
+        joint = {
+            "status": "verified",
+            "parts": 1,
+            "iou": 0.92,
+            "body": [120, 120],
+            "spine": [{"degrees": 16}],
+            "completed_groups": [["a", "b"]],
+            "retained_four": ["a"],
+            "retained_short": ["b"],
+            "layer_budget": {"peak": 38, "thin_peak": 14},
+            "intermediate_peak": 38,
+            "finished_s": 13,
+        }
+        case = {
+            "subject": [
+                "study",
+                "pair",
+                120,
+                120,
+                [["a", "T", 0.5, 5, 20], ["b", "T", 0.8, 20, 20]],
+            ],
+            "peak_limit": 51,
+            "trials": [
+                dict(joint, status="unresolved"),
+                dict(joint, intermediate_peak=70),
+                dict(joint, retained_short=[], parts=0.5, finished_s=6),
+                joint,
+            ],
+        }
+        self.assertEqual(select(case), 3)
+        self.assertEqual(select(case, seconds=12), 2)
+        self.assertIsNone(select(case, seconds=5))

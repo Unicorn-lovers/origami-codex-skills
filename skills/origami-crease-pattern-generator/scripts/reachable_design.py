@@ -392,7 +392,7 @@ def propose(subject, thin=None, *, paired=False):
                 break
 
 
-def assembly(path, b, r, *, relocate=False):
+def assembly(path, b, r, *, relocate=False, joint=False):
     """Keep unachieved groups explicit even if a reduced pose is reachable."""
     from create_origami import aim
     from limb_plan import requests
@@ -430,18 +430,24 @@ def assembly(path, b, r, *, relocate=False):
             for factor in (1, 0.45):
                 chosen = [dict(x, degrees=x["degrees"] * factor) for x in subset]
                 try:
-                    result = carry(path, dict(b, profile=targets, shoulders=chosen))
+                    result = carry(
+                        path, dict(b, profile=targets, shoulders=chosen), joint=joint
+                    )
                 except FAILURES as exc:
                     attempts.append({"shoulders": chosen, "reason": str(exc)})
                 else:
                     result["previous"] = attempts
                     return result
-    result = finish(path, b, r, 3)
+    result = (
+        carry(path, dict(b, shoulders=[]), joint=True)
+        if joint
+        else finish(path, b, r, 3)
+    )
     result["previous"] = attempts
     return result
 
 
-def make(item, b, path, source, timeout=12, thin=None, allow=None):
+def make(item, b, path, source, timeout=12, thin=None, allow=None, *, joint=False):
     subject = b["subject"]
     path = Path(path)
     path.mkdir(parents=True)
@@ -489,32 +495,48 @@ def make(item, b, path, source, timeout=12, thin=None, allow=None):
             **metrics, flat="verified", layer_budget=inspect(path, subject, thin, allow)
         )
         row["body"] = list(r["body"])
+
+        def reaches(name, ratio):
+            part = r["projected"][name]
+            length, width = part["length"], part["width"]
+            # Exact grid differences can land either side of a ratio in
+            # binary arithmetic. Keep the original dimensions for scoring.
+            if joint and all(abs(v - round(v, 7)) < 1e-10 for v in (length, width)):
+                return round(length * 1e7) >= ratio * round(width * 1e7)
+            return length >= ratio * width
+
         row["retained_long"] = [
             n
             for (n, _, _, w, l), detail in zip(subject[4], metrics["part_details"])
-            if l >= 2 * w
-            and detail["within"]
-            and r["projected"][n]["length"] >= 2 * r["projected"][n]["width"]
+            if l >= 2 * w and detail["within"] and reaches(n, 2)
         ]
         row["retained_four"] = [
             n
             for n, _, _, w, l in subject[4]
-            if l >= 4 * w
-            and n in row["retained_long"]
-            and r["projected"][n]["length"] >= 4 * r["projected"][n]["width"]
+            if l >= 4 * w and n in row["retained_long"] and reaches(n, 4)
         ]
+        if joint:
+            row["retained_short"] = [
+                n
+                for (n, _, _, w, l), detail in zip(subject[4], metrics["part_details"])
+                if l < 2 * w and detail["within"] and not reaches(n, 2)
+            ]
         stage = "finish"
         result = (
             assembly(
                 path,
                 b,
                 r,
-                relocate=item.get("method")
+                joint=joint,
+                relocate=joint
+                or item.get("method")
                 in ("spoke", "spoke-rail", "opposing", "opposing-compact"),
             )
-            if "insets" in item
+            if joint or "insets" in item
             else finish(path, b, r, 3)
         )
+        if joint:
+            row.update(arch=result["pose"]["arch"], spine=result["pose"]["body_turns"])
         row["completed_groups"] = [x["tips"] for x in result.get("branches", [])]
         save(path / "finish.json", result)
         require(
@@ -553,11 +575,13 @@ def design(
     distributed=False,
     whole=False,
     separated=False,
+    joint=False,
     experience=(),
     insets=True,
     peak_limit=None,
     require_joint=False,
 ):
+    separated = separated or joint
     whole = whole or separated
     require(not experience or (whole and insets), "practice needs whole-sheet planning")
     distributed = distributed or whole
@@ -603,6 +627,11 @@ def design(
             case["separated_returns"] = True
             if peak_limit is None:
                 peak_limit = 80
+        if joint:
+            from joint_plan import propose as distribute
+            from joint_plan import select as select_motion
+
+            case["joint"] = True
         require(not paired, "choose a single allocation method")
         groups = requests(b)
         require(groups or not require_joint, "joint selection needs branch groups")
@@ -633,7 +662,9 @@ def design(
             break
         if i == 0:
             case["planning_s"] = time.monotonic() - start
-        row = make(item, b, out / f"trial-{i}", source, timeout, thin, allow)
+        row = make(
+            item, b, out / f"trial-{i}", source, timeout, thin, allow, joint=joint
+        )
         retry = None
         if not distributed and row["status"] != "verified" and "repair" not in row:
             if (
@@ -696,8 +727,9 @@ def design(
                 "access": min(case["pareto"], key=handling_cost),
             }
             if distributed and groups:
-                joint = dict(case, require_joint=True)
-                case["priorities"]["joint"] = select_motion(joint)
+                case["priorities"]["joint"] = select_motion(
+                    dict(case, require_joint=True)
+                )
         save(out / "case.json", case)
     case["status"] = "verified" if case["best"] is not None else "unresolved"
     if whole:
@@ -723,6 +755,11 @@ if __name__ == "__main__":
         help="one previous trial.json per option",
     )
     p.add_argument("--whole", action="store_true", help="allow two full crossing banks")
+    p.add_argument(
+        "--separated",
+        action="store_true",
+        help="use the prior separated-return planner",
+    )
     p.add_argument("--paired", action="store_true")
     p.add_argument("--compare", action="store_true")
     p.add_argument("--common-width", action="store_true")
@@ -738,6 +775,10 @@ if __name__ == "__main__":
     p.add_argument("--flat-folder-dir", type=Path, required=True)
     p.add_argument("--budget", type=int, default=3)
     a = p.parse_args()
+    if a.separated and (
+        a.whole or a.paired or a.common_width or a.distributed or a.no_insets
+    ):
+        p.error("--separated requires local returns and a single planner")
     b = load(a.brief) if a.brief else brief(a.name, a.family, a.style)
     require(b["subject"][1] == a.name, "title mismatch")
     path = a.out / "motion" if a.compare else a.out
@@ -750,8 +791,10 @@ if __name__ == "__main__":
         paired=a.paired,
         distributed=not (a.paired or a.common_width),
         whole=not (a.paired or a.common_width or a.distributed or a.no_insets),
-        separated=not (
-            a.whole
+        separated=a.separated,
+        joint=not (
+            a.separated
+            or a.whole
             or a.paired
             or a.common_width
             or a.distributed
