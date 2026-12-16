@@ -643,6 +643,7 @@ def design(
     joint=False,
     experience=(),
     integrated=False,
+    split=True,
     memory=None,
     stock=None,
     insets=True,
@@ -718,8 +719,12 @@ def design(
             )
         case.update(requested_groups=[g["tips"] for g in groups], local_returns=insets)
         if integrated:
-            from weave_plan import propose as distribute
-            from weave_plan import select as select_motion
+            if split:
+                from split_plan import propose as distribute
+                from split_plan import select as select_motion
+            else:
+                from weave_plan import propose as distribute
+                from weave_plan import select as select_motion
 
             case.update(integrated=True, learned=bool(memory), stock=stock or {})
             proposals = distribute(
@@ -862,6 +867,9 @@ if __name__ == "__main__":
     p.add_argument(
         "--legacy-joint", action="store_true", help="use the original joint planner"
     )
+    p.add_argument(
+        "--legacy-weave", action="store_true", help="omit independent end tapers"
+    )
     p.add_argument("--style", default="natural")
     p.add_argument("--family")
     p.add_argument("--flat-folder-dir", type=Path, required=True)
@@ -891,6 +899,7 @@ if __name__ == "__main__":
         a.flat_folder_dir,
         a.budget,
         integrated=integrated,
+        split=not a.legacy_weave,
         memory=load(a.memory) if a.memory else None,
         stock=b.get("stock"),
         paired=a.paired,

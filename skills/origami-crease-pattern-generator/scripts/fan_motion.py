@@ -58,24 +58,29 @@ def sweep(xy, axis, folds, t, sign=1, shortening=0, weights=None):
         factors = rate
         theta = 2 * math.atan2(t, k * (1 - t))
         amount = np.clip(x - u, 0, 2 * b)
-        # A spoke on a returned 45-degree ridge adds vertices inside the
-        # margin triangle with local corners (0,0), (b,b), (2b,0). Split
-        # their motion between the strip and the edge by affine weights,
-        # including the depth fields used by the continuous motion check.
+        # The free margin has corners (0,0), (b,d), (b+d*d/b,0).
+        # A spoke introduces interior vertices. Decompose their motion
+        # into the strip rotation and the lateral edge rotation using
+        # projections onto the diagonal (b,d) and its normal.
         offset = x - (u + v) / 2
         for d, s in zip(depths, (-1, 1)):
-            if abs(d - b) > 1e-7:
+            if not d:
                 continue
             y0 = 200 - (shortening if s > 0 else 0) - s * y
             a = np.abs(offset)
-            inside = (a > y0 + 1e-7) & (a < 2 * b - y0 - 1e-7)
+            inside = (a > b * y0 / d + 1e-7) & (a < b + d * (d - y0) / b - 1e-7)
             if inside.any():
                 direction = np.sign(offset[inside])
                 reach = a[inside]
-                amount[inside] = b + direction * (reach + y0[inside]) / 2
-                charts.append(
-                    (s, inside, (reach - y0[inside]) / 2, sign * (-1) ** j * direction)
-                )
+                if abs(d - b) < 1e-7:
+                    along = (reach + y0[inside]) / 2
+                    across = (reach - y0[inside]) / 2
+                else:
+                    norm = b * b + d * d
+                    along = b * (b * reach + d * y0[inside]) / norm
+                    across = b * (d * reach - b * y0[inside]) / norm
+                amount[inside] = b + direction * along
+                charts.append((s, inside, across, sign * (-1) ** j * direction))
         q[:, axis] += (math.cos(theta) - 1) * amount
         q[:, 2] += sign * (-1) ** j * math.sin(theta) * amount
         if weights is not None:

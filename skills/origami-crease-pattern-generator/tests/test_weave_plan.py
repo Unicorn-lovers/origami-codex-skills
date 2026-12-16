@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from delta_plan import Bank
 from sheet_plan import Route
+from split_plan import offers
 from weave_plan import _channels, _locate, _prepare, _representable, select, train, trim
 
 
@@ -29,6 +30,33 @@ def paired(name):
 
 
 class WholeSheet(unittest.TestCase):
+    def test_shared_mouth_is_selected_from_targets_in_both_orientations(self):
+        for axis, sides in enumerate(("TB", "LR")):
+            body = [305.29, 344.56]
+            if axis:
+                body.reverse()
+            for w in (16.17, 30.03):
+                for length in (20.79, 27.72):
+                    rows = [
+                        ["tip", sides[0], 0.43, 6.93, 27.72],
+                        ["pad", sides[1], 0.43, w, length],
+                    ]
+                    p = next(offers(["study", "strip", *body, rows], []))
+                    self.assertEqual(p["forecast"], 2)
+                    self.assertEqual(p["body"], body)
+                    self.assertEqual(p["long_shapes"], ["tip"])
+                    a, b = p["spec"]["parts"]
+                    self.assertEqual(a["at"], b["at"])
+                    self.assertEqual(a["width"], b["width"])
+                    i, at, raw, final = p["rails"][0]
+                    self.assertEqual((i, at), (axis, a["at"]))
+                    self.assertAlmostEqual(
+                        at - (raw - final) / 2, 0.43 * body[i], places=3
+                    )
+                    self.assertEqual(p["tuck"].get("pad", b["length"]), length)
+                    slope = p["spec"]["spokes"].get("pad", [0.75])[0]
+                    self.assertAlmostEqual(2 * slope * b["length"] - (raw - final), w)
+
     def test_opposed_ends_pay_once_and_both_stations_align_after_two_returns(self):
         cross = Bank(Route(12, (12, 12), [], 400, 0, 0), {}, {}, {}, (0, 0), "contour")
         for axis, sides in enumerate(("TB", "LR")):

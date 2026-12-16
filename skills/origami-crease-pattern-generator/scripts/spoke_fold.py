@@ -40,6 +40,36 @@ def _narrow(g, pt, d, side, lip, slope):
             line(2 * d - u - m * d, d, 2 * d - lip, stop)
 
 
+def _oblique(g, pt, d, b, side, lip, slope):
+    """Invert the central strip, reflected edge and doubly folded outside."""
+
+    def line(x, y, a, c):
+        if abs(a - x) + abs(c - y) > 1e-7:
+            g.add(pt(side * x, y), pt(side * a, c))
+
+    # u is distance from the centre, v from the tip in the flat chart.
+    # Reflect y=x*d/b to map the middle chart back to the margin.
+    A = (b * b - d * d) / (b * b + d * d)
+    B = 2 * b * d / (b * b + d * d)
+    stop = lip / slope
+    for intercept, m in [(0, slope), (2 * lip, -slope)]:
+        start = intercept / (b / d - m)
+        if start > d + 1e-7:
+            seam = (b - intercept) / m
+            line(b, seam, lip, stop)
+            line(b, seam, 2 * b - lip, stop)
+            continue
+        elbow = min(stop, (b * b + d * d - b * intercept) / (d + b * m))
+        u = intercept + m * elbow
+        x0 = b * start / d
+        line(x0, start, lip, stop)
+        line(x0, start, A * u + B * elbow, B * u - A * elbow)
+        if stop > d:
+            foot = 2 * b - intercept - m * d
+            line(foot, d, 2 * b - u, 2 * d - elbow)
+            line(foot, d, 2 * b - lip, stop)
+
+
 def pattern(spec, returns):
     from needle import edge_pattern
     from pleated_limb import pattern as plain
@@ -61,22 +91,25 @@ def pattern(spec, returns):
         tip = meta["parts"][k]["tip"]
         c = tip[axis]
         d = p["length"]
+        b = p["width"] / 2
         e = tip[1 - axis]
         sign = 1 if e < 0 else -1
         require(
-            d == p["width"] / 2
+            0.5 * d <= b <= d
             and abs(c) < 200
             and (
                 k not in returns
-                or (len(returns[k]) == 1 and d / 2 <= returns[k][0] < d)
+                or (len(returns[k]) == 1 and b / 2 <= returns[k][0] < b)
             ),
-            "need a free 45 degree ridge",
+            "need a free ridge with at most one return",
         )
         slopes = spec["spokes"][k]
         require(
             slopes
             and list(slopes) == sorted(set(slopes))
-            and 0 < slopes[0] <= slopes[-1] < 1,
+            # A narrow unreturned margin projects past the central
+            # axis at its outer end. Keep this paper within the taper.
+            and (d * d - b * b) / (2 * b * d) < slopes[0] <= slopes[-1] < b / d,
             "invalid spoke fan",
         )
 
@@ -84,11 +117,24 @@ def pattern(spec, returns):
             q = [c + u, e + sign * v]
             return clean(q[::-1] if axis else q)
 
-        lip = returns[k][0] if k in returns else d
+        lip = returns[k][0] if k in returns else b
         runs = [round(lip / s, 7) for s in slopes]
         require(all(lip < v <= 400 - d for v in runs), "spoke leaves the free ridge")
         for side in (-1, 1):
             for v in runs:
+                if b != d and lip < b:
+                    _oblique(g, pt, d, b, side, lip, lip / v)
+                    continue
+                if b != d:
+                    slope = b / v
+                    g.add(pt(0, 0), pt(side * b, v))
+                    t = (d * d + b * b) / (d + b * slope)
+                    elbow = pt(side * (2 * b - slope * t), 2 * d - t)
+                    g.add(pt(0, 0), elbow)
+                    foot = pt(side * (2 * b - d * slope), d)
+                    g.add(elbow, foot)
+                    g.add(foot, pt(side * b, v))
+                    continue
                 if lip < d:
                     _narrow(g, pt, d, side, lip, lip / v)
                     continue
@@ -103,8 +149,10 @@ def pattern(spec, returns):
         anchors.extend(roots)
         meta["parts"][k]["roots"] = roots
         ribs.append(
-            {"name": k, "axis": axis, "c": c, "b": d, "e": e, "runs": runs, "lip": lip}
+            {"name": k, "axis": axis, "c": c, "b": b, "e": e, "runs": runs, "lip": lip}
         )
+        if b != d:
+            ribs[-1]["depth"] = d
     require(len(ribs) == len(spec["spokes"]), "unknown spoke")
     meta.update(spoke_roots=anchors, ribs=ribs)
     return g.fold(), meta
@@ -204,6 +252,7 @@ def turn(f, xy, axis, g, slots):
     for rib in g["spokes"]:
         c, b, e, h = (rib[k] for k in ("c", "b", "e", "run"))
         lip = rib.get("lip", b)
+        d = rib.get("depth", b)
         j = next(
             j
             for j, (l, r) in enumerate(slots)
@@ -218,12 +267,14 @@ def turn(f, xy, axis, g, slots):
         for side in [-1, 1]:
             x = side * (raw[:, axis] - c)
             y = sign * (raw[:, 1 - axis] - e)
-            # Inverse charts of the 45-degree flap and its parallel return.
+            # Reflect the edge triangle across (b,d) into the strip.
             inside = (x >= -1e-7) & (x <= 2 * b + 1e-7)
-            inner = (x <= b) & (x <= y)
-            edge = (y <= x) & (x + y <= 2 * b)
-            u = np.where(inner, x, np.where(edge, y, 2 * b - x))
-            v = np.where(inner, y, np.where(edge, x, b + abs(y - b)))
+            inner = (x <= b) & (x <= b * y / d + 1e-7)
+            edge = (b * y / d <= x + 1e-7) & (x * b + y * d <= d * d + b * b + 1e-7)
+            mirror = (b * b - d * d) / (b * b + d * d)
+            mix = 2 * b * d / (b * b + d * d)
+            u = np.where(inner, x, np.where(edge, mirror * x + mix * y, 2 * b - x))
+            v = np.where(inner, y, np.where(edge, mix * x - mirror * y, d + abs(y - d)))
             mask = inside & (np.minimum(u, 2 * lip - u) >= v * lip / h - 1e-6)
             # In the collapsed frame the ridge reverses the tangential axis.
             n = np.array([-side * h, -sign * lip]) / math.hypot(h, lip)
