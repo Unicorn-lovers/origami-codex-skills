@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from creative_design import load
 from fan_motion import motion, stages
 from inset_motion import exposed
-from limb_plan import frontier, offsets, propose, requests, select_motion
+from limb_plan import frontier, offsets, propose, requests, roots, select_motion
 from reachable_design import make
 
 
@@ -46,6 +46,11 @@ class ExposedReturns(unittest.TestCase):
         case.update(peak_limit=9)
         self.assertIsNone(select_motion(case))
         self.assertEqual(frontier(case), [])
+
+    def test_return_must_stop_inside_sheet(self):
+        self.assertNotIn(18, roots(50, 20))
+        self.assertTrue(roots(50, 20))
+        self.assertTrue(all(r > 18 for r in roots(50, 20)))
 
     def test_thin_opposing_roots(self):
         self.assertEqual(offsets(40, 8), [4, 12])

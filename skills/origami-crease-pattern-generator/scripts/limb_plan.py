@@ -24,7 +24,13 @@ def tip(d, l):
 
 @lru_cache(maxsize=1024)
 def roots(w, d):
-    return tuple(r for r, n in candidates(w, (d,)) if n == 1 and r < w - 1)
+    # Equality puts the outer intersection back on the boundary and
+    # degenerates the material triangle. Match pleated_limb.rails strictly.
+    return tuple(
+        r
+        for r, n in candidates(w, (d,))
+        if n == 1 and r < w - 1 and 4 * d * d > w * (w - r)
+    )
 
 
 @lru_cache(maxsize=8192)
