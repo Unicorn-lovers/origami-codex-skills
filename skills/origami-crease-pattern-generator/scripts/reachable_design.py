@@ -644,6 +644,7 @@ def design(
     experience=(),
     integrated=False,
     split=True,
+    relief=True,
     memory=None,
     stock=None,
     insets=True,
@@ -719,7 +720,10 @@ def design(
             )
         case.update(requested_groups=[g["tips"] for g in groups], local_returns=insets)
         if integrated:
-            if split:
+            if split and relief:
+                from relief_plan import propose as distribute
+                from relief_plan import select as select_motion
+            elif split:
                 from split_plan import propose as distribute
                 from split_plan import select as select_motion
             else:
@@ -870,6 +874,9 @@ if __name__ == "__main__":
     p.add_argument(
         "--legacy-weave", action="store_true", help="omit independent end tapers"
     )
+    p.add_argument(
+        "--legacy-split", action="store_true", help="use the common-depth split planner"
+    )
     p.add_argument("--style", default="natural")
     p.add_argument("--family")
     p.add_argument("--flat-folder-dir", type=Path, required=True)
@@ -900,6 +907,7 @@ if __name__ == "__main__":
         a.budget,
         integrated=integrated,
         split=not a.legacy_weave,
+        relief=not a.legacy_split,
         memory=load(a.memory) if a.memory else None,
         stock=b.get("stock"),
         paired=a.paired,

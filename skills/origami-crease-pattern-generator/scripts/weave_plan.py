@@ -143,8 +143,10 @@ def _channels(rows, axis, d, slots, scale):
     ), turns
 
 
-def _locate(bank, axis, cross, turns):
-    p = _place(bank, axis, cross.route.margins, cross.clear, True)
+def _locate(bank, axis, cross, turns, *, separations=None):
+    p = _place(
+        bank, axis, cross.route.margins, cross.clear, True, separations=separations
+    )
     if not p or not p[7]:
         return
     shift = 0.0

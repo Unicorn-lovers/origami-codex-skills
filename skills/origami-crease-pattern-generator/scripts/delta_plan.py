@@ -171,7 +171,7 @@ def _shortlist(subject, i):
             yield bank
 
 
-def _place(bank, i, margins, clear, first):
+def _place(bank, i, margins, clear, first, *, separations=None):
     route, ends, widths, rays, _, _mode = bank
     span = route.free - sum(margins)
     if span < 40 or (not first and span <= sum(margins)):
@@ -196,6 +196,15 @@ def _place(bank, i, margins, clear, first):
         x += o.guard + 0.5
         base.append(x)
         x += o.guard
+    if separations is not None:
+        # The two outer rays share the same free edge interval.
+        # Compute their total reach before allocating the ordered slack.
+        base = [base[0]]
+        for step in separations:
+            base.append(base[-1] + step + 0.5)
+        gap = span - hi - base[-1] - route.wings[-1].guard - 0.5
+        if gap < 0:
+            return
     starts = {0, gap}
     data = []
     for x, o in zip(base, route.wings):

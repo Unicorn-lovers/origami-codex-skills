@@ -15,9 +15,22 @@ from shapely import Polygon
 
 def plane(f, meta):
     w, h = meta["body"]
-    return align(
+    page = align(
         projected_frame(f, meta), meta["anchors"][:3], [(0, 0), (w, 0), (0, h)]
     )
+    if not any("depth" in rib for rib in meta.get("ribs", ())):
+        return page
+    # A shallow intersection can magnify even a half-grid error. Align
+    # the solver's unrounded image to the same three material anchors.
+    # Keep exact incidences, and still certify every inverse on the CP grid.
+    ids = {tuple(clean(p)): i for i, p in enumerate(f["V"])}
+    a, b, c = [ids[tuple(clean(p))] for p in meta["anchors"][:3]]
+    raw = np.asarray(f["Vf"])
+    signs = np.sign([raw[b, 0] - raw[a, 0], raw[c, 1] - raw[a, 1]])
+    direct = (raw - raw[a]) * signs
+    residual = abs(direct - page)
+    require(np.max(residual) < 1e-6, "inconsistent projected chart")
+    return np.where(residual < 1e-9, page, direct).tolist()
 
 
 def panels(points, faces):
