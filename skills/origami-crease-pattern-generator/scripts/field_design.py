@@ -169,7 +169,11 @@ def fan_grid(design, x, y, w, h, fan):
 
 def clean(p):
     q = [round(v, 7) for v in p]
-    require(math.dist(p, q) < 1e-8, "numeric intersection requires more precision")
+    if not math.dist(p, q) < 1e-8:
+        # A through-crease can hit an exact eighth decimal after an
+        # oblique return. Require a correspondingly tighter residual.
+        q = [round(v, 8) for v in p]
+        require(math.dist(p, q) < 1e-9, "numeric intersection requires more precision")
     return q
 
 

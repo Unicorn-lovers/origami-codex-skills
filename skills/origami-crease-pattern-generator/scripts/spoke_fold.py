@@ -74,13 +74,15 @@ def pattern(spec, returns):
     from needle import edge_pattern
     from pleated_limb import pattern as plain
 
-    raw = {k: v for k, v in spec.items() if k != "spokes"}
+    raw = {k: v for k, v in spec.items() if k not in ("spokes", "flanks")}
     graph, meta = (edge_pattern if "edge_fans" in raw else plain)(raw, returns)
     g = Graph()
     for (i, j), m in zip(
         graph["edges_vertices"], graph["edges_assignment"], strict=True
     ):
         g.add(graph["vertices_coords"][i], graph["vertices_coords"][j], m)
+    flanks = spec.get("flanks", {})
+    require(flanks.keys() <= spec["spokes"].keys(), "missing paired slope")
     ribs = []
     anchors = []
     for p in spec["parts"]:
@@ -113,6 +115,17 @@ def pattern(spec, returns):
             "invalid spoke fan",
         )
 
+        # The ridge reverses the transverse axis. The negative
+        # material half controls the positive projected shoulder.
+        plus = flanks.get(k, slopes[0])
+        if k in flanks:
+            require(
+                len(slopes) == 1
+                and k not in returns
+                and (d * d - b * b) / (2 * b * d) < plus < b / d,
+                "invalid independent flank",
+            )
+
         def pt(u, v, c=c, e=e, sign=sign, axis=axis):
             q = [c + u, e + sign * v]
             return clean(q[::-1] if axis else q)
@@ -120,8 +133,10 @@ def pattern(spec, returns):
         lip = returns[k][0] if k in returns else b
         runs = [round(lip / s, 7) for s in slopes]
         require(all(lip < v <= 400 - d for v in runs), "spoke leaves the free ridge")
+        extra = round(lip / plus, 7)
+        require(lip < extra <= 400 - d, "flank leaves the free ridge")
         for side in (-1, 1):
-            for v in runs:
+            for v in [extra] if side < 0 and k in flanks else runs:
                 if b != d and lip < b:
                     _oblique(g, pt, d, b, side, lip, lip / v)
                     continue
@@ -145,12 +160,14 @@ def pattern(spec, returns):
                 foot = pt(side * (2 * d - d * d / v), d)
                 g.add(elbow, foot)
                 g.add(foot, pt(side * d, v))
-        roots = [pt(side * d * slopes[0], d) for side in (-1, 1)]
+        roots = [pt(-d * plus, d), pt(d * slopes[0], d)]
         anchors.extend(roots)
         meta["parts"][k]["roots"] = roots
         ribs.append(
             {"name": k, "axis": axis, "c": c, "b": b, "e": e, "runs": runs, "lip": lip}
         )
+        if k in flanks:
+            ribs[-1]["positive_run"] = extra
         if b != d:
             ribs[-1]["depth"] = d
     require(len(ribs) == len(spec["spokes"]), "unknown spoke")
@@ -190,14 +207,19 @@ def confirm(f, meta, spec, returns):
         a = returns.get(name, [p["width"] / 2])[0]
         corner = abs(meta["parts"][name]["tip"][axis]) == 200
         slope = spec["spokes"].get(name)
-        width = d * 2 * slope[0] if slope else a * (1 if corner else 2)
+        center = p["at"]
+        width = a * (1 if corner else 2)
+        if slope:
+            plus = spec.get("flanks", {}).get(name, slope[0])
+            width = d * (plus + slope[0])
+            center += d * (plus - slope[0]) / 2
         require(
-            abs(p["at"] - m["at"]) < 1e-6 and abs(width - m["width"]) < 1e-6,
+            abs(center - m["at"]) < 1e-6 and abs(width - m["width"]) < 1e-6,
             "spoke support changed",
         )
         tip = m["material_tip"]
         u, v = m["roots"]
-        if slope:
+        if slope or (not corner and abs(a - p["width"] / 2) < 1e-9):
             require(abs(tip[axis] - p["at"]) < 1e-6, "off-axis spoke tip")
             shapes.append(Polygon([u, v, tip]))
         else:
@@ -220,7 +242,7 @@ def stages(spec, meta, first, returns):
     from fan_motion import stages as plain
 
     seq = []
-    raw = {k: v for k, v in spec.items() if k != "spokes"}
+    raw = {k: v for k, v in spec.items() if k not in ("spokes", "flanks")}
     base = plain(raw, meta if "edge_fans" in spec else layout(raw)[1], first, returns)
     for k, (axis, g) in enumerate(base):
         seq.append((axis, g))
@@ -250,7 +272,7 @@ def turn(f, xy, axis, g, slots):
     blocks = np.zeros((2, len(xy), 3))
     turns = []
     for rib in g["spokes"]:
-        c, b, e, h = (rib[k] for k in ("c", "b", "e", "run"))
+        c, b, e = (rib[k] for k in ("c", "b", "e"))
         lip = rib.get("lip", b)
         d = rib.get("depth", b)
         j = next(
@@ -265,6 +287,7 @@ def turn(f, xy, axis, g, slots):
         ]
         sign = 1 if e < 0 else -1
         for side in [-1, 1]:
+            h = rib.get("positive_run", rib["run"]) if side < 0 else rib["run"]
             x = side * (raw[:, axis] - c)
             y = sign * (raw[:, 1 - axis] - e)
             # Reflect the edge triangle across (b,d) into the strip.

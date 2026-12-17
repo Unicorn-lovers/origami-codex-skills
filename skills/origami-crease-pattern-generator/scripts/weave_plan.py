@@ -66,7 +66,11 @@ def _representable(half, depth, width):
     if width == 2 * half:
         return True
     try:
-        rails(half, depth, width / 2)
+        # The inherited cascade inverts its next turn on the seven-place
+        # grid. A finer intermediate vertex alone cannot certify that turn.
+        offsets = rails(half, depth, width / 2)
+        if any(x != round(x, 7) for x in offsets):
+            return False
     except ValueError:
         return False
     return True

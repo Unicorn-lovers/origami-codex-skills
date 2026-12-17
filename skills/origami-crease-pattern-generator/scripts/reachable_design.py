@@ -645,6 +645,7 @@ def design(
     integrated=False,
     split=True,
     relief=True,
+    strata=True,
     memory=None,
     stock=None,
     insets=True,
@@ -720,7 +721,10 @@ def design(
             )
         case.update(requested_groups=[g["tips"] for g in groups], local_returns=insets)
         if integrated:
-            if split and relief:
+            if split and relief and strata:
+                from strata_plan import propose as distribute
+                from strata_plan import select as select_motion
+            elif split and relief:
                 from relief_plan import propose as distribute
                 from relief_plan import select as select_motion
             elif split:
@@ -738,6 +742,7 @@ def design(
                 groups=groups,
                 memory=memory,
                 stock=stock,
+                **({"observed": rows} if split and relief and strata else {}),
             )
         else:
             proposals = distribute(b["subject"], thin, insets=insets, groups=groups)
@@ -875,6 +880,9 @@ if __name__ == "__main__":
         "--legacy-weave", action="store_true", help="omit independent end tapers"
     )
     p.add_argument(
+        "--legacy-relief", action="store_true", help="use the relief planner"
+    )
+    p.add_argument(
         "--legacy-split", action="store_true", help="use the common-depth split planner"
     )
     p.add_argument("--style", default="natural")
@@ -908,6 +916,7 @@ if __name__ == "__main__":
         integrated=integrated,
         split=not a.legacy_weave,
         relief=not a.legacy_split,
+        strata=not a.legacy_relief,
         memory=load(a.memory) if a.memory else None,
         stock=b.get("stock"),
         paired=a.paired,
